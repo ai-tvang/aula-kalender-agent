@@ -2950,6 +2950,20 @@ IMAGE_HINTS = {
 }
 
 
+def parse_ai_json(text: str):
+    """Læser AI'ens svar. Har den skrevet flere JSON-blokke (fx en rettelse efter en fejl),
+    bruges den sidste, der kan læses. Fejlen fra den sidste blok rejses, hvis ingen kan."""
+    blocks = re.findall(r"```json\s*(\{.*?\})\s*```", text, re.S)
+    candidates = list(reversed(blocks)) or [text[text.find("{"): text.rfind("}") + 1]]
+    first_err = None
+    for raw in candidates:
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as e:
+            first_err = first_err or e
+    raise first_err
+
+
 def run_ai(cfg: dict, payload: dict, run_dir: Path) -> dict:
     mode = ai_mode(cfg)
     rules = RULES_FILE.read_text(encoding="utf-8")
@@ -2986,10 +3000,8 @@ def run_ai(cfg: dict, payload: dict, run_dir: Path) -> dict:
         text = run_codex(cfg, prompt, run_dir, payload_images(payload))
     else:
         text = run_claude_code(cfg, prompt, run_dir)
-    m = re.search(r"```json\s*(\{.*\})\s*```", text, re.S)
-    raw = m.group(1) if m else text[text.find("{"): text.rfind("}") + 1]
     try:
-        result = json.loads(raw)
+        result = parse_ai_json(text)
     except json.JSONDecodeError as e:
         raise RuntimeError(f"{ai_name(cfg)} svarede ikke med gyldig JSON ({e}). Svaret står i ai_output.txt i kørslens mappe.") from e
     if not isinstance(result, dict):

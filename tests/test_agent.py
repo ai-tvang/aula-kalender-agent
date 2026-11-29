@@ -459,6 +459,30 @@ check("run_ai: egne børn sættes tilbage i children", e2e["calendar"][0]["child
 check("run_ai: titel og key sættes tilbage i svaret", e2e["calendar"][0]["title"] == "Hugos fødselsdag"
       and e2e["calendar"][0]["key"] == "aula:12:2030-12-05:hugos-foedselsdag")
 
+# AI'ens svar: flere JSON-blokke, fx en rettelse efter en fejl (sket 29. nov. 2026)
+ok_block = '```json\n{"calendar": [], "husk": [{"date": "2030-12-02", "children": ["Eget barn 2 (1.b)"], "text": "Idrætstøj"}]}\n```'
+bad_block = '```json\n{"calendar": [], "husk": [{"date": "2030-12-02", "children": ["Eget barn2 (1.b)".replace ? "" : ""]}]}\n```'
+check("parse_ai_json: én blok", agent.parse_ai_json(ok_block)["husk"][0]["text"] == "Idrætstøj")
+check("parse_ai_json: forkert blok og så en rettelse -> rettelsen bruges",
+      agent.parse_ai_json(bad_block + "\n\nRettelse: Den sidste blok ovenfor blev skrevet forkert.\n\n" + ok_block)["husk"][0]["text"] == "Idrætstøj")
+check("parse_ai_json: to gyldige blokke -> den sidste bruges",
+      agent.parse_ai_json(ok_block.replace("Idrætstøj", "Gammel") + "\n" + ok_block)["husk"][0]["text"] == "Idrætstøj")
+check("parse_ai_json: uden ```json bruges teksten mellem første { og sidste }",
+      agent.parse_ai_json('Her er svaret: {"calendar": [], "husk": []} Tak.') == {"calendar": [], "husk": []})
+try:
+    agent.parse_ai_json(bad_block)
+    check("parse_ai_json: kun forkert blok -> fejl", False)
+except json.JSONDecodeError:
+    check("parse_ai_json: kun forkert blok -> fejl", True)
+sent.clear()
+agent.run_claude_code = lambda c, prompt, d: bad_block
+try:
+    agent.run_ai({**cfg, "ai_mode": "claude-code", "hide_names": False}, {"children": cfg["children"], "posts": [], "threads": []}, rd)
+    check("run_ai: ugyldigt svar -> fejl med henvisning til ai_output.txt", False)
+except RuntimeError as e:
+    check("run_ai: ugyldigt svar -> fejl med henvisning til ai_output.txt", "ai_output.txt" in str(e))
+agent.run_claude_code = orig_cc
+
 # 3. weekly med husk, og med login-fejl i begge tilstande
 agent.sync_feeds = lambda *a: {"ny": 0}
 agent.sync_manual = lambda *a: None
