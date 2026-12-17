@@ -17,7 +17,7 @@ Krypteringen er bundet til din Windows-bruger på netop denne computer. En kopi 
 
 ## Det sendes til AI'en
 
-**Kort fortalt:** AI'en får teksten fra opslag, beskeder, vedhæftede filer og skolens ugeplan, så den kan finde datoer og ting, der skal huskes. Navne er skiftet ud med dæknavne, før teksten sendes, og det samme er mailadresser, telefonnumre og adresser, som nogen har skrevet i teksten. Agenten henter ikke kontaktoplysninger fra Aula. Størstedelen af det, der sendes, er altså ikke oplysninger om, hvem folk er, men om hvad der skal ske og hvornår. I en test med 30 dages Aula-indhold fra to klasser (ca. 10.000 ord) var 353 steder navne eller skrevne mailadresser, telefonnumre og adresser. Alle var skiftet ud, og ingen navne fra Aulas lister stod tilbage i klartekst.
+**Kort fortalt:** AI'en får teksten fra opslag, beskeder, vedhæftede filer og skolens ugeplan, så den kan finde datoer og ting, der skal huskes. Navne er skiftet ud med dæknavne, før teksten sendes, og det samme er mailadresser, telefonnumre og adresser, som nogen har skrevet i teksten, og kendte ord om sygdom, diagnoser, medicin og støtte. Agenten henter ikke kontaktoplysninger fra Aula. Størstedelen af det, der sendes, er altså ikke oplysninger om, hvem folk er, men om hvad der skal ske og hvornår. I en test med 30 dages Aula-indhold fra to klasser (ca. 10.000 ord) var 353 steder navne eller skrevne mailadresser, telefonnumre og adresser. Alle var skiftet ud, og ingen navne fra Aulas lister stod tilbage i klartekst.
 
 Agenten filtrerer ikke på dine børn, før indholdet sendes. Den sender alle opslag og tråde, du kan se i Aula, som er nye siden sidste kørsel (minus 2 dage for en sikkerheds skyld), plus opslag og tråde fra ca. 10 dage før den kommende skoleuge som sammenhæng. Første kørsel tager de sidste 30 dage. Det er AI'en, der sorterer, hvad der gælder dine børn.
 
@@ -37,13 +37,15 @@ Agenten filtrerer ikke på dine børn, før indholdet sendes. Den sender alle op
 - **Andre børn, forældre og ansatte:** Agenten henter navnene fra Aulas lister over de grupper, dine børn er med i (klasse, årgang, SFO og forældregrupper), og tager afsenderne med. Står fornavnet eller efternavnet på listerne, bliver navnet til fx "Barn 3", "Forælder 5" eller "Medarbejder 2". Det gælder også hele navne, der ikke står samlet på listerne (fx en søskende), og efternavne alene ("Dansk med Hansen"). Samme person får altid samme dæknavn.
 - **Din egen familie:** Du er "Forælderen", og børnene er "Eget barn 1 (4.c)", "Eget barn 2 (1.b)" osv., også i titlerne på aftaler i kalenderen. Står et af børnenes fornavne alene, bliver det kun til "Eget barn", når teksten handler om barnet (tråden vedrører barnet, opslaget er til klassen, eller det står i barnets ugeplan), og ingen anden i klassen har samme fornavn. Ellers får det samme dæknavn som de andre med det fornavn. Dit fornavn alene bliver "Forælderen" i dine beskedtråde, medmindre en anden deltager har samme fornavn.
 - **Skrevne mailadresser, telefonnumre og adresser:** Står der fx et telefonnummer i en besked, en adresse i en invitation eller en mail i en signatur, bliver det til "Telefon 1", "Adresse 1" eller "Mail 1". Agenten henter ikke kontaktoplysninger fra Aulas profiler eller kontaktlister, så det er kun det, der står i selve teksterne.
-- **Bagefter** sætter agenten de rigtige navne, numre og adresser ind igen i kalenderen og ugemailen, så du har dem, når du skal bruge dem. Listen over, hvem der er hvem (`navne.json`), bliver på din computer og slettes sammen med kørslens mappe efter 7 dage. Henter agenten ingen navne fra grupperne (fx hvis Aula ændrer formen på listerne), står det øverst i ugemailen.
+- **Ord om helbred:** Kendte ord om sygdom, diagnoser, medicin og støtte bliver til "Helbred 1", "Helbred 2" osv. "Emma har ADHD" bliver til "Barn 3 har Helbred 1". Kun ordet skiftes ud, så en dato i samme sætning ikke går tabt ("Svømning flyttes til torsdag, da Mette er syg"). AI'en kan altså stadig se, at der står noget om helbred, men ikke hvad. Lus skjules ikke, fordi det er en praktisk besked til klassen.
+- **Bagefter** sætter agenten de rigtige navne, ord, numre og adresser ind igen i kalenderen og ugemailen, så du har dem, når du skal bruge dem. Listen over, hvem der er hvem (`navne.json`), bliver på din computer og slettes sammen med kørslens mappe efter 7 dage. Henter agenten ingen navne fra grupperne (fx hvis Aula ændrer formen på listerne), står det øverst i ugemailen.
 
 **Det fanger ikke alt.** Agenten kan kun skjule det, den kan genkende. Det her kan slippe igennem:
 
 - Navne, der ikke står på Aulas lister: bedsteforældre, trænere, foredragsholdere, kælenavne og stavefejl.
 - Personer, der står med et andet navn i Aula end det, der bruges i teksten. Har fx et barn og en forælder navne- og adressebeskyttelse, står de i Aula under et andet navn. Skriver de selv eller andre deres rigtige navn eller adresse i en besked, kan det komme med til AI'en.
 - Mellemnavne, der ikke står på listerne, og efternavne, der også er almindelige ord, først i en sætning (fx "Skov").
+- Beskrivelser af helbred eller private forhold uden et ord, agenten kender, fx "tåler ikke nødder" eller "går til samtaler hver tirsdag", og stavefejl i helbredsord.
 - Lærerinitialer, fx i skemaet.
 - Navne i billeder med utydelig tekst.
 - Udenlandske telefonnumre, numre skrevet på andre måder (fx 12-34-56-78) og adresser uden postnummer og uden en typisk endelse som -vej eller -gade.
@@ -61,7 +63,7 @@ Selvom navnene er skiftet ud, kan indholdet stadig knyttes til personer via skol
 
 ## Sendes data til USA, og er det lovligt?
 
-Ja, Aula-indholdet sendes til Claude (Anthropic) eller ChatGPT (OpenAI), og begge behandler data i USA. Det gælder også beskeder fra lærere og andre forældre, referater og teksten i vedhæftede billeder. Kendte navne og de mailadresser, telefonnumre og adresser, der står i teksterne, er erstattet med dæknavne (se ovenfor), men enkelte kan slippe igennem. Selve billederne sendes ikke, medmindre du selv ændrer `send_images`. Dine logins og din kalender bliver på din egen computer, og intet sendes til mig.
+Ja, Aula-indholdet sendes til Claude (Anthropic) eller ChatGPT (OpenAI), og begge behandler data i USA. Det gælder også beskeder fra lærere og andre forældre, referater og teksten i vedhæftede billeder. Kendte navne, kendte ord om helbred og de mailadresser, telefonnumre og adresser, der står i teksterne, er erstattet med dæknavne (se ovenfor), men enkelte kan slippe igennem. Selve billederne sendes ikke, medmindre du selv ændrer `send_images`. Dine logins og din kalender bliver på din egen computer, og intet sendes til mig.
 
 **Slå træning fra.** Se ovenfor, hvor indstillingen findes i Claude og ChatGPT. Med træning slået fra slettes data efter højst 30 dage. Med en API-nøgle bruges data aldrig til træning. Med træning slået til kan andre familiers beskeder indgå i træningsdata i op til 5 år, og det synes jeg ikke, man skal gøre.
 

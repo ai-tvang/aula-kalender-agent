@@ -10,6 +10,7 @@
 - Ugeplaner afhænger af, hvilket system skolen bruger, og af at læreren skriver det i ugeplanen. Kør `agent.py ugeplan` for at se, hvad agenten finder hos jer.
 - Tekst i billeder læses med Windows' tekstgenkendelse. Trykt tekst læses godt; håndskrift, pyntede skrifttyper og uskarpe fotos kan give fejl eller ingenting. I vores test mistede en pyntet fødselsdagsinvitation klokkeslættet: aftalen kom i kalenderen på den rigtige dato som heldagsaftale med en note om at tjekke invitationen. Virker tekstgenkendelsen slet ikke på computeren (fx hvis Windows mangler den, eller PowerShell er låst på en arbejdscomputer), eller mangler dansk sprogpakke, så æ, ø og å kan blive læst forkert, står det i ugemailen. Tekstgenkendelsen er kun prøvet på én computer med dansk Windows 11.
 - Dæknavne kan ramme forkert: et fornavn, der også er et almindeligt ord (fx Storm, Liv eller Bjørn), kan blive erstattet midt i en sætning, hvor det ikke var et navn. Det rettes tilbage i resultatet, men kan gøre AI'en lidt mindre præcis.
+- Ord om sygdom, diagnoser og medicin findes ud fra en fast ordliste. Den fanger ikke alle beskrivelser, og den kan ramme et ord for meget. Det rigtige ord sættes ind igen bagefter.
 - Kun testet på Windows med Outlook. Google Kalender understøttes ikke endnu.
 
 ## Muligt senere arbejde
