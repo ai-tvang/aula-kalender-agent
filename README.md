@@ -20,7 +20,7 @@ Eksemplerne herunder har opdigtede navne.
 
 - Agenten kører på din egen computer. Login og indstillinger bliver hos dig og er krypteret med Windows. Intet sendes til mig, og der er ingen statistik eller sporing.
 - Teksten fra opslag, beskeder, vedhæftede filer og ugeplaner sendes til den AI, du vælger (Claude eller ChatGPT), så den kan finde datoerne.
-- Før noget sendes, bliver navne skiftet ud med dæknavne ("Barn 3", "Forælder 5"), også dit eget og dine børns. Det samme gælder mailadresser, telefonnumre og adresser, som nogen har skrevet i en tekst. Alt sættes ind igen på din computer bagefter.
+- Før noget sendes, bliver navne skiftet ud med dæknavne ("Barn 3", "Forælder 5"), også dit eget og dine børns. Det samme gælder mailadresser, telefonnumre og adresser, som nogen har skrevet i en tekst, og kendte ord om sygdom, diagnoser og medicin. Alt sættes ind igen på din computer bagefter.
 - Agenten henter ikke kontaktoplysninger fra Aula. Det, AI'en får, handler derfor mest om hvad der skal ske og hvornår, ikke om hvem folk er.
 - Det fanger ikke alt, fx navne, der ikke står på Aulas lister.
 - Slå træning fra, så Aula-indholdet ikke bruges til at træne AI'en:

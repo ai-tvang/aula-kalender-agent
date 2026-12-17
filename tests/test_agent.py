@@ -378,7 +378,7 @@ check("Familie: fornavn alene i et opslag til en anden klasse får fælles dækn
 check("Familie: en anden i klassen med samme fornavn giver fælles dæknavn", re.fullmatch(r"Barn \d+ kommer også\.", fx["posts"][2]["text"]) is not None)
 th1 = fx["threads"][0]
 check("Familie: forælderen som afsender og i tråden", th1["messages"][0]["sender"] == "Forælderen"
-      and th1["messages"][0]["text"] == "Hej Forælderen. Eget barn 1 (2.a) er syg. Eget barn 1 (2.a) har feber.")
+      and th1["messages"][0]["text"] == "Hej Forælderen. Eget barn 1 (2.a) er Helbred 1. Eget barn 1 (2.a) har Helbred 2.")
 check("Familie: regarding_children får dæknavn", th1["regarding_children"] == ["Eget barn 1 (2.a)"])
 check("Familie: forælderens fornavn er fælles, når en anden deltager har det",
       re.fullmatch(r"Hej Forælder \d+\. Familien (Person|Forælder|Barn) \d+ er inviteret\.", fx["threads"][1]["messages"][0]["text"]) is not None)
@@ -425,6 +425,30 @@ cres = cm.restore({"calendar": [{"key": "aula:1:x", "location": "Adresse 1", "no
 check("Kontakt: sættes ind igen i sted og noter", cres["calendar"][0]["location"] == "Strandvejen 12, 3140 Ålsgårde"
       and cres["calendar"][0]["notes"] == "Svar på 12 34 56 78 eller lone.dahl@mail.dk.")
 check("Kontakt: virker også uden navnelister", agent.NameMask({}, []).mask_text("Tlf. 12345678") == "Tlf. Telefon 1")
+
+# Helbred: ord om sygdom, diagnoser, medicin og støtte skjules og sættes ind igen
+hm = agent.NameMask({}, [("Oscar Hansen", "child"), ("Mette Holm", "employee")])
+def skjult(x): return agent.NameMask({}, []).mask_text(x)
+hsrc = "Oscar har ADHD og får Ritalin. Husk at han har nøddeallergi til festen den 18/12 kl. 14."
+htext = hm.mask_text(hsrc)
+check("Helbred: diagnose, medicin og allergi er væk", not re.search("adhd|ritalin|allergi|oscar", htext, re.I))
+check("Helbred: dato og tid i samme sætning er bevaret", "til festen den 18/12 kl. 14" in htext)
+check("Helbred: sættes ind igen", hm.restore(htext) == hsrc)
+check("Helbred: aflysning ved sygdom kan stadig læses",
+      hm.mask_text("Svømning flyttes til torsdag, da Mette er syg.") == "Svømning flyttes til torsdag, da Medarbejder 1 er Helbred 4.")
+for x in ("autisme", "Epilepsi", "ADHD-medicin", "syg", "sygemeldt", "skoldkopper", "høfeber", "angst", "PPR", "psykologen",
+          "brækket armen", "støttepædagog", "diabetes", "opkast", "indlagt", "fåresyge", "ordblind", "udredes"):
+    check(f"Helbred: '{x}' skjules helt", skjult(f"Om {x} i dag") == "Om Helbred 1 i dag")
+for x in ("Brug kræfterne, fx et eksempel", "Julefeber i 4.c", "Der er lus i klassen", "Skoletandlægen kommer tirsdag",
+          "Legeaftale lørdag kl. 10", "Operation Dagsværk", "Vi vil add en linje", "Husk gode sko og psalmebog",
+          "Lægekittel til udklædning", "Cykelhjelm og madpakke"):
+    check(f"Helbred: '{x}' røres ikke", skjult(x) == x)
+hp = agent.NameMask({}, []).mask_payload({"today": "2026-12-17", "posts": [{"id": 1, "title": "Info om epilepsi", "text": "x",
+      "attachments": [{"name": "diagnose.pdf", "text": "Barnet har autisme.", "image_text": "Medicin kl. 12"}]}],
+      "threads": [{"thread_id": 2, "subject": "Syg i dag", "messages": [{"text": "Han har feber"}]}],
+      "existing_events": [{"key": None, "subject": "Møde med PPR", "start": "2026-12-18"}]})
+check("Helbred: titel, filnavn, vedhæftning, billedtekst, emne og kalender",
+      not re.search("epilep|diagnos|autis|medicin|syg|feber|PPR", json.dumps(hp, ensure_ascii=False), re.I))
 
 # Eksisterende aftalers key (med fornavne i sluggen) sendes ikke til AI'en
 nm3 = agent.NameMask(ncfg, [("Hugo Jensen", "child")])
