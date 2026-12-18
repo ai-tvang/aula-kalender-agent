@@ -378,7 +378,7 @@ check("Familie: fornavn alene i et opslag til en anden klasse får fælles dækn
 check("Familie: en anden i klassen med samme fornavn giver fælles dæknavn", re.fullmatch(r"Barn \d+ kommer også\.", fx["posts"][2]["text"]) is not None)
 th1 = fx["threads"][0]
 check("Familie: forælderen som afsender og i tråden", th1["messages"][0]["sender"] == "Forælderen"
-      and th1["messages"][0]["text"] == "Hej Forælderen. Eget barn 1 (2.a) er Helbred 1. Eget barn 1 (2.a) har Helbred 2.")
+      and th1["messages"][0]["text"] == "Hej Forælderen. Eget barn 1 (2.a) er Personfølsom oplysning 1. Eget barn 1 (2.a) har Personfølsom oplysning 2.")
 check("Familie: regarding_children får dæknavn", th1["regarding_children"] == ["Eget barn 1 (2.a)"])
 check("Familie: forælderens fornavn er fælles, når en anden deltager har det",
       re.fullmatch(r"Hej Forælder \d+\. Familien (Person|Forælder|Barn) \d+ er inviteret\.", fx["threads"][1]["messages"][0]["text"]) is not None)
@@ -434,11 +434,13 @@ htext = hm.mask_text(hsrc)
 check("Helbred: diagnose, medicin og allergi er væk", not re.search("adhd|ritalin|allergi|oscar", htext, re.I))
 check("Helbred: dato og tid i samme sætning er bevaret", "til festen den 18/12 kl. 14" in htext)
 check("Helbred: sættes ind igen", hm.restore(htext) == hsrc)
+check("Helbred: sættes ind igen, også med lille forbogstav",
+      hm.restore(htext.replace("Personfølsom", "personfølsom")) == hsrc)
 check("Helbred: aflysning ved sygdom kan stadig læses",
-      hm.mask_text("Svømning flyttes til torsdag, da Mette er syg.") == "Svømning flyttes til torsdag, da Medarbejder 1 er Helbred 4.")
+      hm.mask_text("Svømning flyttes til torsdag, da Mette er syg.") == "Svømning flyttes til torsdag, da Medarbejder 1 er Personfølsom oplysning 4.")
 for x in ("autisme", "Epilepsi", "ADHD-medicin", "syg", "sygemeldt", "skoldkopper", "høfeber", "angst", "PPR", "psykologen",
           "brækket armen", "støttepædagog", "diabetes", "opkast", "indlagt", "fåresyge", "ordblind", "udredes"):
-    check(f"Helbred: '{x}' skjules helt", skjult(f"Om {x} i dag") == "Om Helbred 1 i dag")
+    check(f"Helbred: '{x}' skjules helt", skjult(f"Om {x} i dag") == "Om Personfølsom oplysning 1 i dag")
 for x in ("Brug kræfterne, fx et eksempel", "Julefeber i 4.c", "Der er lus i klassen", "Skoletandlægen kommer tirsdag",
           "Legeaftale lørdag kl. 10", "Operation Dagsværk", "Vi vil add en linje", "Husk gode sko og psalmebog",
           "Lægekittel til udklædning", "Cykelhjelm og madpakke"):

@@ -2453,7 +2453,7 @@ NAME_ALSO_WORDS = {"Hans", "Bo", "Mark", "Sol", "Dag", "Storm", "Maj", "Juni", "
 SURNAME_ALSO_WORDS = {"Holm", "Skov", "Lund", "Dam", "Bak", "Strand", "Berg", "Bach", "Krog", "Vinter", "Sommer",
                       "Høj", "Bjerg", "Kirk", "Bager", "Smed", "Bonde", "Fisker", "Ravn", "Due", "Kok", "Have",
                       "Gade", "Bro", "Borg", "Sand", "Ring", "Eng", "Mose", "Ny", "Mølle", "Hald", "Ager"}
-ALIAS_WORDS = {"Barn", "Forælder", "Medarbejder", "Person", "Eget", "Forælderen", "Mail", "Adresse", "Telefon", "Helbred"}
+ALIAS_WORDS = {"Barn", "Forælder", "Medarbejder", "Person", "Eget", "Forælderen", "Mail", "Adresse", "Telefon", "Personfølsom"}
 MASK_SKIP_KEYS = {"key", "image_file", "date", "end_date", "start", "end", "time", "today", "new_since",
                   "weekday_today", "from", "to", "type"}
 # Mailadresser, telefonnumre og adresser i teksterne får dæknavne som navnene og sættes ind igen bagefter.
@@ -2475,7 +2475,7 @@ ADDRESS_RX = re.compile(
 # Familien har faste dæknavne. Børnene nummereres i samme rækkefølge som i config.json.
 FAMILY_PARENT_ALIAS = "Forælderen"
 FAMILY_CHILD_RX = re.compile(r"\b[Ee]get [Bb]arn (\d+)(?: ?\([^)\n]{0,12}\))?")
-# Ord om sygdom, diagnoser, medicin og støtte får dæknavnet "Helbred N" og sættes ind igen bagefter, så et ord
+# Ord om sygdom, diagnoser, medicin og støtte får dæknavnet "Personfølsom oplysning N" og sættes ind igen bagefter, så et ord
 # for meget gør ikke skade. Lus er ikke med: "der er lus i klassen" er en praktisk besked, ikke nogens sygdom.
 # Ordstammer, der skjules, uanset hvor de står i et ord ("nøddeallergi", "ADHD-medicin"):
 _HEALTH_PARTS = (
@@ -2504,8 +2504,8 @@ NAMES_HINT = (
     'Brug dæknavnene præcis, som de står, også i "children" (fx ["Eget barn 1 (4.c)"]). '
     'Mailadresser, telefonnumre og adresser er erstattet på samme måde med "Mail 1", "Telefon 1" og "Adresse 1". '
     'Brug dem, som de står, fx i "location" eller "notes". '
-    'Ord om sygdom, diagnoser, medicin og støtte er erstattet med fx "Helbred 1". Gæt ikke på, hvad der står, '
-    'og skriv kun "Helbred 1" med, hvis forælderen skal bruge det til noget praktisk. '
+    'Ord om sygdom, diagnoser, medicin og støtte er erstattet med fx "Personfølsom oplysning 1". Gæt ikke på, hvad der står, '
+    'og skriv kun "Personfølsom oplysning 1" med, hvis forælderen skal bruge det til noget praktisk. '
     "De rigtige navne og oplysninger sættes ind igen bagefter."
 )
 
@@ -2627,7 +2627,7 @@ class NameMask:
     Navne, hvor hverken fornavn eller efternavn står på nogen liste, slipper igennem.
     Mailadresser, danske telefonnumre og adresser (vejnavn og nummer, evt. postnummer og by) får
     dæknavne som "Mail 1", "Telefon 1" og "Adresse 1", før navnene skjules. Ord om sygdom, diagnoser,
-    medicin og støtte bliver til "Helbred 1".
+    medicin og støtte bliver til "Personfølsom oplysning 1".
     """
 
     def __init__(self, cfg: dict, people: list[tuple[str, str]], family: dict | None = None,
@@ -2756,9 +2756,9 @@ class NameMask:
         return text
 
     def mask_health(self, text: str) -> str:
-        """Ord om sygdom, diagnoser, medicin og støtte bliver til "Helbred 1". Resten af sætningen bliver stående,
+        """Ord om sygdom, diagnoser, medicin og støtte bliver til "Personfølsom oplysning 1". Resten af sætningen bliver stående,
         så en dato i samme sætning ikke går tabt."""
-        return HEALTH_RX.sub(lambda m: self._contact_alias("Helbred", m.group(0)), text)
+        return HEALTH_RX.sub(lambda m: self._contact_alias("Personfølsom oplysning", m.group(0)), text)
 
     def _combo_alias(self, span: str) -> str:
         """Et fornavn og efternavn, der hver for sig står på listerne, men ikke som én person."""
@@ -2947,8 +2947,8 @@ class NameMask:
             if self.parent_first:
                 obj = re.sub(r"\b" + FAMILY_PARENT_ALIAS + r"\b", self.parent_first, obj)
             if self.back:
-                obj = re.sub(r"\b(Barn|Forælder|Medarbejder|Person|Mail|Adresse|Telefon|Helbred) (\d+)(?!\d)",
-                             lambda m: self.back.get(m.group(0), m.group(0)), obj)
+                obj = re.sub(r"\b(Barn|Forælder|Medarbejder|Person|Mail|Adresse|Telefon|[Pp]ersonfølsom oplysning) (\d+)(?!\d)",
+                             lambda m: self.back.get(m.group(0)[:1].upper() + m.group(0)[1:], m.group(0)), obj)
         return obj
 
 
