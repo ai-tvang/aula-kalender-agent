@@ -86,4 +86,4 @@ Du kan indsætte linket til denne side i Claude eller ChatGPT og skrive fx "Hjæ
 | Opsætningen stoppede halvvejs | Kør linjen eller **Aula-agent opsætning** igen. Det, der allerede er gemt (fx MitID og Outlook), genbruges. |
 | Ingen ugemail søndag | Computeren var slukket eller sov. Agenten kører, første gang du logger på eller låser op. Kommer mailen ikke da, så se `logs\agent.log` via **Aula-agent åbn mappen**. Installeret før 23. nov. 2026: kør installationslinjen igen (svar N), så opgaven får de nye udløsere. |
 
-Står din fejl ikke her, så opret et [issue](https://github.com/ai-tvang/aula-kalender-agent/issues) med teksten fra vinduet (uden navne).
+Står din fejl ikke her, så opret et [issue](https://github.com/ai-tvang/aula-kalender-agent/issues/new/choose) med teksten fra vinduet (uden navne). Har du et spørgsmål, så skriv i [Discussions](https://github.com/ai-tvang/aula-kalender-agent/discussions).

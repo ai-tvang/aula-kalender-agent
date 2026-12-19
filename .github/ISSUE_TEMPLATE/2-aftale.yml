@@ -1,0 +1,60 @@
+name: Aftale manglede eller var forkert
+description: En dato fra Aula kom ikke med, kom forkert med eller burde ikke være kommet med.
+title: "Aftale: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Det her er den feedback, der hjælper mest, især fra andre skoler end min.
+        Alle kan læse issues, så skriv indholdet med dine egne ord og uden navne, mailadresser og telefonnumre.
+  - type: dropdown
+    id: type
+    attributes:
+      label: Hvad gik galt?
+      options:
+        - Aftalen manglede
+        - Forkert dato eller tid
+        - Forkert barn
+        - Burde ikke være kommet med
+        - Fejl i ugemailen
+        - Andet
+    validations:
+      required: true
+  - type: textarea
+    id: aula
+    attributes:
+      label: Hvad stod der i Aula?
+      description: Kort og uden navne. Skriv også, om det var et opslag, en besked, en vedhæftet fil, et billede eller Aula-kalenderen.
+      placeholder: "Besked fra klasselæreren: forældremøde tirsdag den 12. kl. 17-18 i klassen. Svar senest fredag."
+    validations:
+      required: true
+  - type: textarea
+    id: agent
+    attributes:
+      label: Hvad gjorde agenten?
+      placeholder: "Aftalen kom på kalenderen som heldag, uden klokkeslæt."
+    validations:
+      required: true
+  - type: input
+    id: skole
+    attributes:
+      label: Kommune eller skoletype (valgfrit)
+      description: Hjælper med at se, om fejlen hænger sammen med, hvordan skolen bruger Aula.
+      placeholder: "Fx Aarhus Kommune, privatskole, SFO, fritidsklub"
+  - type: dropdown
+    id: ai
+    attributes:
+      label: AI
+      options:
+        - Claude (abonnement)
+        - ChatGPT (abonnement)
+        - API-nøgle
+        - Ved ikke
+  - type: checkboxes
+    id: navne
+    attributes:
+      label: Privatliv
+      options:
+        - label: Jeg har fjernet navne, mailadresser og telefonnumre fra Aula.
+          required: true

@@ -79,9 +79,15 @@ Hvad agenten gør hver uge, indstillinger, kalender-links (fx sportsklubben), ma
 
 Kun testet på Windows med Outlook. AI'en kan tolke det samme lidt forskelligt fra uge til uge, og ugeplaner afhænger af skolens system. Hele listen og muligt senere arbejde: [Begrænsninger](docs/begraensninger.md).
 
-## Feedback
+## Feedback og spørgsmål
 
-Feedback er meget velkommen, især fra andre skoler, om installationen og om aftaler, der manglede eller ikke burde være kommet med. Opret et [issue](../../issues), eller skriv til mig på [LinkedIn](https://www.linkedin.com/in/thomas-christian-vang-1b625828). Fjern navne fra Aula først.
+Jeg vil gerne høre fra dig, især hvis din skole bruger Aula anderledes end min.
+
+- **Spørgsmål, idéer, eller bare om det virker hos dig:** skriv i [Discussions](../../discussions). Bruger du agenten, så sig gerne hej i velkomsttråden øverst.
+- **Fejl i installationen, eller en aftale der manglede eller var forkert:** opret et [issue](../../issues/new/choose).
+- **Privat:** skriv til mig på [LinkedIn](https://www.linkedin.com/in/thomas-christian-vang-1b625828).
+
+Discussions og issues kan alle læse. Fjern navne, mailadresser og telefonnumre fra Aula, før du skriver.
 
 ## Tak til
 
