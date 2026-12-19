@@ -1,0 +1,47 @@
+name: Fejl i installation eller kørsel
+description: Opsætningen stoppede, en kørsel fejlede, eller ugemailen kom ikke.
+title: "Fejl: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tak fordi du skriver. Alle kan læse issues, så fjern navne, mailadresser og telefonnumre fra Aula, før du sender.
+        Tjek gerne [fejlsøgningstabellen](https://github.com/ai-tvang/aula-kalender-agent/blob/main/docs/installation.md) først.
+  - type: textarea
+    id: hvad
+    attributes:
+      label: Hvad skete der?
+      description: Hvad gjorde du, og hvad forventede du?
+    validations:
+      required: true
+  - type: textarea
+    id: fejltekst
+    attributes:
+      label: Fejltekst
+      description: Kopiér teksten fra vinduet eller de sidste linjer fra logs\agent.log (Start-menuen > Aula-agent åbn mappen).
+      render: text
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+        - Ved ikke
+  - type: dropdown
+    id: ai
+    attributes:
+      label: AI
+      options:
+        - Claude (abonnement)
+        - ChatGPT (abonnement)
+        - API-nøgle
+        - Ved ikke
+  - type: checkboxes
+    id: navne
+    attributes:
+      label: Privatliv
+      options:
+        - label: Jeg har fjernet navne, mailadresser og telefonnumre fra Aula.
+          required: true

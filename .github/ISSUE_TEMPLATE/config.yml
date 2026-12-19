@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Spørgsmål, idéer eller "virker det hos dig?"
+    url: https://github.com/ai-tvang/aula-kalender-agent/discussions
+    about: Skriv i Discussions. Bruger du agenten, så sig gerne hej i velkomsttråden.
+  - name: Skriv privat til Thomas
+    url: https://www.linkedin.com/in/thomas-christian-vang-1b625828
+    about: Hvis det ikke skal være offentligt.
