@@ -522,7 +522,7 @@ async def fake_fetch(c, since, week, context_since=None):
     return [], [], plan
 agent.aula_fetch = fake_fetch
 
-g = G(); agent.connect_graph = lambda c, s: g
+g = G(); agent.connect_calendar = lambda c, s: g
 seen_payload = {}
 def _fake_claude(c, p, d):
     seen_payload.update(p)
@@ -615,7 +615,7 @@ real.RUNS_DIR = work / "runs"; real.now_local = lambda: datetime(2030, 11, 10, 7
 real.aula_fetch = fake_fetch
 real.shutil.which = lambda x: "/bin/claude"
 real.subprocess.run = lambda *a, **k: N(returncode=1, stdout=fake_out, stderr="")
-g = G(); real.connect_graph = lambda c, s: g
+g = G(); real.connect_calendar = lambda c, s: g
 state = {"events": {}}
 rc = real.cmd_weekly(cfg_cc, state, False, None)
 subj, html = g.mails[-1]
@@ -625,7 +625,7 @@ check("Claude Code-login: last_weekly ikke flyttet", rc == 1 and "last_weekly" n
 # API: 401
 real.httpx.post = lambda *a, **k: N(status_code=401, text="invalid x-api-key", headers={})
 cfg_api = dict(cfg, ai_mode="api", anthropic_api_key="sk-ant-test")
-g = G(); real.connect_graph = lambda c, s: g
+g = G(); real.connect_calendar = lambda c, s: g
 state = {"events": {}}
 rc = real.cmd_weekly(cfg_api, state, False, None)
 subj, html = g.mails[-1]
@@ -633,7 +633,7 @@ check("API 401: mail med vejledning om ny nøgle", "(fejl, handling krævet)" in
 
 # OpenAI API: 401
 cfg_oa = dict(cfg, ai_mode="openai-api", openai_api_key="sk-proj-test")
-g = G(); real.connect_graph = lambda c, s: g
+g = G(); real.connect_calendar = lambda c, s: g
 rc = real.cmd_weekly(cfg_oa, {"events": {}}, False, None)
 subj, html = g.mails[-1]
 check("OpenAI 401: mail med vejledning om ny nøgle", "(fejl, handling krævet)" in subj and "platform.openai.com" in html
@@ -646,7 +646,7 @@ def codex_logged_out(args, **kw):
         return N(returncode=0, stdout="codex-cli 0.167.0", stderr="")
     return N(returncode=1, stdout='{"type":"error","message":"Not logged in"}', stderr="")
 real.subprocess.run = codex_logged_out
-g = G(); real.connect_graph = lambda c, s: g
+g = G(); real.connect_calendar = lambda c, s: g
 state = {"events": {}}
 rc = real.cmd_weekly(dict(cfg, ai_mode="codex"), state, False, None)
 subj, html = g.mails[-1]
@@ -711,7 +711,7 @@ check("OpenAI: manglende kredit giver vejledning uden ventetid", "kredit" in msg
 # Aula-login udløbet
 async def aula_expired(c, s, w, x=None): raise real.AulaLoginRequired("x")
 real.aula_fetch = aula_expired
-g = G(); real.connect_graph = lambda c, s: g
+g = G(); real.connect_calendar = lambda c, s: g
 state = {"events": {}}
 rc = real.cmd_weekly(cfg_cc, state, False, None)
 subj, html = g.mails[-1]
@@ -721,7 +721,7 @@ check("Aula-login: mail med login-aula-vejledning", "login-aula" in html and "la
 seen = {}
 async def no_plan(c, s, w, x=None): seen["w"] = w; seen["x"] = x; return [], [], None
 real.aula_fetch = no_plan
-g = G(); real.connect_graph = lambda c, s: g
+g = G(); real.connect_calendar = lambda c, s: g
 real.cmd_weekly(dict(cfg_cc, ugeplan=False), {"events": {}}, False, None)
 check("ugeplan=false: ugeplan og baggrund hentes ikke", seen["w"] is None and seen["x"] is None and "Husk i ugen" not in g.mails[-1][1])
 
@@ -794,6 +794,34 @@ st = json.loads(A.STATE_FILE.read_text(encoding="utf-8"))
 check("main: fejl -> fejlmail og last_weekly_try", rc == 1 and len(g4.mails) == 1 and "last_weekly_try" in st)
 rc = A.main()
 check("main: næste oplåsning efter fejl -> ingen ny mail", rc == 0 and len(g4.mails) == 1)
+
+
+# Fælles indgang til kalenderen (forarbejde til flere kalendere)
+check("Kalender: standard er Outlook", A.calendar_provider({}) == "outlook" and A.calendar_label({}) == "Outlook")
+check("Kalender: store bogstaver og mellemrum accepteres", A.calendar_provider({"calendar_provider": " Outlook "}) == "outlook")
+try:
+    A.calendar_provider({"calendar_provider": "ukendt"}); bad = False
+except RuntimeError as e:
+    bad = "calendar_provider" in str(e)
+check("Kalender: ukendt udbyder giver tydelig fejl", bad)
+check("Kalender: login-kommando for Outlook", A.calendar_login_command({}) == "login-outlook")
+check("Kalender: Outlook-login er en kalender-login-fejl", issubclass(A.GraphLoginRequired, A.CalendarLoginRequired))
+seen = []
+def _expired(c, interactive=False): raise A.GraphLoginRequired("udløbet")
+real_graph = A.Graph
+A.Graph = _expired
+st = {"events": {}}
+A.notify_login = lambda g, c, s, what, how: seen.append((what, how))
+check("Kalender: udløbet login -> None", A.connect_calendar(cfg, st) is None)
+check("Kalender: besked med samme tekst som før",
+      seen == [("Outlook-login er udløbet", f"Åbn PowerShell i agent-mappen og kør: {A.RUN} login-outlook")])
+check("Kalender: gammelt navn connect_graph virker", A.connect_graph is A.connect_calendar)
+made = []
+A.Graph = lambda c, interactive=False: made.append(interactive) or "G"
+check("Kalender: open_calendar giver Graph, ikke interaktiv som standard", A.open_calendar({}) == "G" and made == [False])
+check("Kalender: open_calendar interaktiv", A.open_calendar({}, interactive=True) == "G" and made == [False, True])
+A.Graph = real_graph
+check("AI: alle AI-veje har en run-funktion", set(A.AI_RUNNERS) == set(A.AI_MODES))
 
 print("\n" + ("Alle tests bestået" if not fails else f"{fails} fejl"))
 sys.exit(1 if fails else 0)

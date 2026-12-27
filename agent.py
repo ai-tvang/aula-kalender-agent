@@ -335,13 +335,63 @@ def read_secret(path: Path, legacy: Path | None = None) -> str | None:
     return None
 
 
-class GraphLoginRequired(Exception):
+class CalendarLoginRequired(Exception):
+    """Login til kalenderen (Outlook eller en anden udbyder) er udløbet."""
+
+
+class GraphLoginRequired(CalendarLoginRequired):
     pass
 
 
 # --------------------------------------------------------------------------- #
-# Microsoft Graph
+# Kalender og mail
+#
+# Agenten taler med kalenderen gennem et lille, fælles sæt metoder. Outlook (Microsoft
+# Graph) er standard. En anden udbyder skal blot have de samme metoder:
+#   username                              kontoens mailadresse (kan være "")
+#   calendar_id(name) -> id               finder eller opretter kalenderen
+#   list_events(cal_id, start, end)       aftaler i perioden, i Outlooks form:
+#                                         {"id", "subject", "isAllDay",
+#                                          "start": {"dateTime"}, "end": {"dateTime"}}
+#   create_event(cal_id, body) -> id      body er bygget af build_event (Outlooks form)
+#   update_event(event_id, body)          rejser RuntimeError med " 404 " i teksten, hvis
+#                                         aftalen er slettet i kalenderen
+#   delete_event(event_id)                en aftale, der allerede er væk, er ikke en fejl
+#   send_mail(to, subject, html)          ugemail og beskeder om udløbet login
+# Udløbet login rejser CalendarLoginRequired.
 # --------------------------------------------------------------------------- #
+CALENDAR_PROVIDERS = ("outlook",)
+CALENDAR_LABELS = {"outlook": "Outlook"}
+
+
+def calendar_provider(cfg: dict) -> str:
+    """Hvilken kalender agenten skriver i ("calendar_provider" i config.json, standard Outlook)."""
+    provider = str(cfg.get("calendar_provider") or "outlook").strip().lower()
+    if provider not in CALENDAR_PROVIDERS:
+        raise RuntimeError(
+            f"Ukendt kalender i config.json: calendar_provider = \"{provider}\". Brug en af: "
+            + ", ".join(CALENDAR_PROVIDERS)
+        )
+    return provider
+
+
+def calendar_label(cfg: dict) -> str:
+    """Kalenderens navn i tekster til brugeren, fx "Outlook"."""
+    return CALENDAR_LABELS[calendar_provider(cfg)]
+
+
+def calendar_login_command(cfg: dict) -> str:
+    """Kommandoen, der logger ind i kalenderen igen."""
+    return {"outlook": "login-outlook"}[calendar_provider(cfg)]
+
+
+def open_calendar(cfg: dict, interactive: bool = False):
+    """Forbinder til kalenderen. interactive=True må spørge brugeren (fx et nyt login)."""
+    calendar_provider(cfg)
+    return Graph(cfg, interactive=True) if interactive else Graph(cfg)
+
+
+# Microsoft Graph (Outlook) ------------------------------------------------ #
 class Graph:
     def __init__(self, cfg: dict, interactive: bool = False):
         cache = msal.SerializableTokenCache()
@@ -525,7 +575,7 @@ def aula_unchanged(cfg: dict, rec: dict | None, item: dict) -> bool:
     return same
 
 
-def upsert(graph: Graph | None, cal_id: str, state: dict, cfg: dict, key: str,
+def upsert(graph, cal_id: str, state: dict, cfg: dict, key: str,
            item: dict, source: str, dry: bool) -> str:
     body = build_event(cfg, item)
     h = body_hash(body)
@@ -625,7 +675,7 @@ def fetch_feed_items(cfg: dict) -> dict[str, dict]:
     return merged
 
 
-def sync_feeds(graph: Graph | None, cal_id: str, state: dict, cfg: dict, dry: bool) -> dict:
+def sync_feeds(graph, cal_id: str, state: dict, cfg: dict, dry: bool) -> dict:
     items = fetch_feed_items(cfg)
     stats = {"ny": 0, "opdateret": 0, "uændret": 0, "slettet": 0}
 
@@ -683,7 +733,7 @@ def sync_feeds(graph: Graph | None, cal_id: str, state: dict, cfg: dict, dry: bo
 MANUAL_FILE = BASE / "manuelle_aftaler.json"
 
 
-def sync_manual(graph: Graph | None, cal_id: str, state: dict, cfg: dict, dry: bool) -> dict:
+def sync_manual(graph, cal_id: str, state: dict, cfg: dict, dry: bool) -> dict:
     """Aftaler skrevet i hånden, fx fra noter fra et kontaktforældremøde."""
     stats = {"ny": 0, "opdateret": 0, "uændret": 0, "slettet": 0}
     items = load_json(MANUAL_FILE, [])
@@ -2994,6 +3044,16 @@ def parse_ai_json(text: str):
     raise first_err
 
 
+# Hver AI-vej får samme input (opsætning, prompt, kørslens mappe, data) og returnerer AI'ens svar som tekst.
+# En ny AI kræver en run_-funktion her, et navn i AI_MODES og trin i opsætningen.
+AI_RUNNERS = {
+    "api": lambda cfg, prompt, run_dir, payload: run_claude_api(cfg, prompt, run_dir),
+    "openai-api": lambda cfg, prompt, run_dir, payload: run_openai_api(cfg, prompt, run_dir),
+    "codex": lambda cfg, prompt, run_dir, payload: run_codex(cfg, prompt, run_dir, payload_images(payload)),
+    "claude-code": lambda cfg, prompt, run_dir, payload: run_claude_code(cfg, prompt, run_dir),
+}
+
+
 def run_ai(cfg: dict, payload: dict, run_dir: Path) -> dict:
     mode = ai_mode(cfg)
     rules = RULES_FILE.read_text(encoding="utf-8")
@@ -3022,14 +3082,7 @@ def run_ai(cfg: dict, payload: dict, run_dir: Path) -> dict:
     if payload.get("week_plan"):
         what.append("ugeplanen")
     say(f"{ai_name(cfg)} læser {' og '.join(what) or 'Aula'} (tager typisk 1-3 minutter) …")
-    if mode == "api":
-        text = run_claude_api(cfg, prompt, run_dir)
-    elif mode == "openai-api":
-        text = run_openai_api(cfg, prompt, run_dir)
-    elif mode == "codex":
-        text = run_codex(cfg, prompt, run_dir, payload_images(payload))
-    else:
-        text = run_claude_code(cfg, prompt, run_dir)
+    text = AI_RUNNERS[mode](cfg, prompt, run_dir, payload)
     try:
         result = parse_ai_json(text)
     except json.JSONDecodeError as e:
@@ -3524,6 +3577,17 @@ def check_protection() -> str | None:
     return None
 
 
+def setup_calendar(cfg: dict) -> None:
+    """Guidens trin 3: login til kalenderen, kalenderen findes eller oprettes, og mailadressen sættes."""
+    heading(f"3. {calendar_label(cfg)}-login")
+    g = open_calendar(cfg, interactive=True)
+    if not cfg.get("notify_email") and g.username:
+        cfg["notify_email"] = g.username
+    if not cfg.get("notify_email"):
+        cfg["notify_email"] = ask("Mailadresse til ugemailen", "", True)
+    g.calendar_id(cfg["calendar_name"])
+
+
 def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | None = None) -> int:
     print("Opsætning af Aula-kalenderagenten. Det tager et par minutter.")
     heading("Dine data")
@@ -3579,13 +3643,7 @@ def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | No
     setup_ai(cfg, force_api, provider)
     save_json(CONFIG_FILE, cfg)
 
-    heading("3. Outlook-login")
-    g = Graph(cfg, interactive=True)
-    if not cfg.get("notify_email") and g.username:
-        cfg["notify_email"] = g.username
-    if not cfg.get("notify_email"):
-        cfg["notify_email"] = ask("Mailadresse til ugemailen", "", True)
-    g.calendar_id(cfg["calendar_name"])
+    setup_calendar(cfg)
     save_json(CONFIG_FILE, cfg)
     print(f"  OK: kalenderen '{cfg['calendar_name']}' er klar, og ugemailen går til {cfg['notify_email']}.")
 
@@ -3606,7 +3664,7 @@ def cmd_login_aula(cfg: dict) -> int:
 # --------------------------------------------------------------------------- #
 # Kommandoer
 # --------------------------------------------------------------------------- #
-def notify_login(graph: Graph | None, cfg: dict, state: dict, what: str, how: str) -> None:
+def notify_login(graph, cfg: dict, state: dict, what: str, how: str) -> None:
     text = f"{what}\n\nSådan gør du: {how}"
     log.warning(what)
     last = state.get("last_login_notice")
@@ -3614,34 +3672,41 @@ def notify_login(graph: Graph | None, cfg: dict, state: dict, what: str, how: st
         return
     try:
         if graph is None:
-            raise RuntimeError("ingen Outlook-forbindelse")
+            raise RuntimeError("ingen forbindelse til kalenderen")
         graph.send_mail(cfg["notify_email"], f"Aula-agent: {what}", f"<p>{esc(text).replace(chr(10), '<br>')}</p>")
     except Exception:  # noqa: BLE001
         desktop_notice(text)
     state["last_login_notice"] = now_local().isoformat()
 
 
-def connect_graph(cfg: dict, state: dict) -> Graph | None:
+def connect_calendar(cfg: dict, state: dict):
+    """Forbinder til kalenderen. Er login udløbet, får brugeren besked, og der returneres None."""
     try:
-        return Graph(cfg)
-    except GraphLoginRequired:
+        return open_calendar(cfg)
+    except CalendarLoginRequired:
         notify_login(
             None, cfg, state,
-            "Outlook-login er udløbet",
-            f"Åbn PowerShell i agent-mappen og kør: {RUN} login-outlook",
+            f"{calendar_label(cfg)}-login er udløbet",
+            f"Åbn PowerShell i agent-mappen og kør: {RUN} {calendar_login_command(cfg)}",
         )
         return None
 
 
-def cmd_login_outlook(cfg: dict) -> None:
-    g = Graph(cfg, interactive=True)
+connect_graph = connect_calendar  # gammelt navn
+
+
+def cmd_login_calendar(cfg: dict) -> None:
+    g = open_calendar(cfg, interactive=True)
     cal_id = g.calendar_id(cfg["calendar_name"])
     n = len(g.list_events(cal_id, now_local().date(), now_local().date() + timedelta(days=400)))
-    print(f"\nOutlook-login virker. Kalenderen '{cfg['calendar_name']}' har {n} kommende aftaler.")
+    print(f"\n{calendar_label(cfg)}-login virker. Kalenderen '{cfg['calendar_name']}' har {n} kommende aftaler.")
+
+
+cmd_login_outlook = cmd_login_calendar  # gammelt navn
 
 
 def cmd_daily(cfg: dict, state: dict, dry: bool) -> int:
-    graph = connect_graph(cfg, state)
+    graph = connect_calendar(cfg, state)
     if graph is None:
         return 2
     cal_id = graph.calendar_id(cfg["calendar_name"])
@@ -3714,7 +3779,7 @@ def existing_event(e: dict, managed: dict, state: dict) -> dict:
 
 def cmd_weekly(cfg: dict, state: dict, dry: bool, days: int | None) -> int:
     """Ugens kørsel. Sender altid ugemail; fejl står øverst med en sådan-gør-du-vejledning."""
-    graph = connect_graph(cfg, state)
+    graph = connect_calendar(cfg, state)
     if graph is None:
         return 2
     cal_id = graph.calendar_id(cfg["calendar_name"])
@@ -3901,7 +3966,7 @@ def cmd_ugeplan(cfg: dict) -> int:
 
 
 def cmd_manual(cfg: dict, state: dict, dry: bool) -> int:
-    graph = connect_graph(cfg, state)
+    graph = connect_calendar(cfg, state)
     if graph is None:
         return 2
     sync_manual(graph, graph.calendar_id(cfg["calendar_name"]), state, cfg, dry)
@@ -3910,7 +3975,8 @@ def cmd_manual(cfg: dict, state: dict, dry: bool) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Aula-agent")
-    ap.add_argument("command", choices=["opsaet", "login-aula", "login-outlook", "daily", "weekly", "manual", "ugeplan"])
+    ap.add_argument("command", choices=["opsaet", "login-aula", "login-outlook", "login-kalender", "daily", "weekly",
+                                        "manual", "ugeplan"])
     ap.add_argument("--dry-run", action="store_true", help="Vis hvad der ville ske, uden at skrive noget")
     ap.add_argument("--days", type=int, default=None, help="Antal dage tilbage (kun weekly)")
     ap.add_argument("--indhent", nargs=2, metavar=("DAG", "TID"), default=None,
@@ -3960,8 +4026,8 @@ def main() -> int:
     try:
         if args.command == "login-aula":
             return cmd_login_aula(cfg)
-        if args.command == "login-outlook":
-            cmd_login_outlook(cfg)
+        if args.command in ("login-outlook", "login-kalender"):
+            cmd_login_calendar(cfg)
             return 0
         if args.command == "daily":
             return cmd_daily(cfg, state, args.dry_run)
@@ -3982,7 +4048,7 @@ def main() -> int:
             recent = last and datetime.fromisoformat(last) > now_local() - timedelta(days=2)
             if args.command == "weekly" or not recent:
                 try:
-                    Graph(cfg).send_mail(
+                    open_calendar(cfg).send_mail(
                         cfg["notify_email"], "Aula-agent: kørslen fejlede",
                         f"<p>{esc(text).replace(chr(10), '<br>')}</p>",
                     )
@@ -3996,7 +4062,7 @@ def main() -> int:
             desktop_notice(text)
         return 1
     finally:
-        if args.command not in ("login-outlook", "login-aula"):
+        if args.command not in ("login-outlook", "login-kalender", "login-aula"):
             save_json(STATE_FILE, state)
 
 
