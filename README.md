@@ -33,7 +33,7 @@ Detaljer: [Privatliv og sikkerhed](docs/privatliv.md).
 ## Det skal du have
 
 - Windows 10 eller 11.
-- En kalender, du vælger under installationen:
+- En kalender:
   - **iCloud:** et Apple-ID med iCloud Mail. Aftalerne kommer i Kalender på iPhone, iPad og Mac. Se [iCloud-kalender](docs/icloud.md).
   - **Outlook:** en personlig Outlook-konto (@outlook.com, @hotmail.com, @live.dk). Arbejdskonti virker sjældent.
 - MitID-appen og adgang til Aula som forælder.
@@ -55,7 +55,7 @@ Priser og kvalitet: [Pris og valg af AI](docs/pris.md).
    ```
 3. Følg vinduet. Hav MitID-appen klar. Opsætningen tog ca. 7 minutter i vores test, plus tid til at installere Python og Claude Code eller Codex, hvis du ikke har dem.
 
-Undervejs vælger du AI og kalender (iCloud eller Outlook) og logger ind med MitID og i kalenderen. Agenten finder selv dine børn, klasser og Aula-grupper, opretter kalenderen "Skole og fritid", sætter en ugentlig kørsel op og laver den første kørsel med det samme.
+Undervejs vælger du AI og logger ind med MitID og i kalenderen. Kalenderen (iCloud eller Outlook) vælges ud fra, hvad der er installeret på computeren; finder den begge eller ingen, bliver du spurgt. Agenten finder selv dine børn, klasser og Aula-grupper, opretter kalenderen "Skole og fritid", sætter en ugentlig kørsel op og laver den første kørsel med det samme.
 
 Bagefter finder du alt ved at søge på **Aula-agent** i Start-menuen. Du skal ikke bruge PowerShell igen.
 

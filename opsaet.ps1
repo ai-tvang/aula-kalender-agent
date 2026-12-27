@@ -198,19 +198,6 @@ if (-not $mode) {
     Installer-Codex
 }
 
-# 3b. Kalender: kun ved ny installation (bagefter: agent.py opsaet --kalender icloud)
-$kalValg = ""
-if (-not (Test-Path (Join-Path $Dir "config.json"))) {
-    Trin "Kalender (iCloud eller Outlook)"
-    Write-Host "  Hvor skal aftalerne ligge? Begge virker på Windows."
-    Write-Host "   1. iCloud: Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail og en"
-    Write-Host "      app-specifik adgangskode fra Apple."
-    Write-Host "   2. Outlook: Outlook og Outlook-appen på telefonen. Kræver en personlig konto (Hotmail,"
-    Write-Host "      Outlook.com eller Live)."
-    do { $svar = Read-Host "  Vælg 1 eller 2" } until ($svar -eq "1" -or $svar -eq "2")
-    $kalValg = if ($svar -eq "1") { "icloud" } else { "outlook" }
-}
-
 # 4. Pakker til agenten
 uv run --python-preference only-system agent.py --help | Out-Null
 if ($LASTEXITCODE -ne 0) { Stop-Med "Kunne ikke hente agentens pakker. Tjek internetforbindelsen og kør scriptet igen." }
@@ -220,7 +207,6 @@ Ok "pakker hentet"
 $opsaetArgs = @("opsaet")
 if ($apiValg) { $opsaetArgs += "--api" }
 elseif ($aiValg) { $opsaetArgs += @("--ai", $aiValg) }
-if ($kalValg) { $opsaetArgs += @("--kalender", $kalValg) }
 uv run --python-preference only-system agent.py @opsaetArgs
 if ($LASTEXITCODE -ne 0) { Stop-Med "Opsætningen blev ikke færdig. Kør scriptet igen; det, der er gemt, bliver genbrugt." }
 }
