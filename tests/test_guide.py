@@ -31,7 +31,7 @@ agent.Graph = FakeGraph
 agent.shutil.which = lambda x: "/bin/claude"
 
 prompts = []
-answers = iter(["testmitid", "4.b", ""])
+answers = iter(["testmitid", "4.b", "", "", "outlook"])  # tomt kalendersvar gentager spørgsmålet
 def fake_input(prompt=""):
     prompts.append(prompt); return next(answers)
 builtins.input = fake_input
@@ -39,8 +39,10 @@ builtins.input = fake_input
 rc = agent.cmd_setup(None)
 cfg = json.loads((work / "config.json").read_text(encoding="utf-8"))
 check("Guide: kører færdig", rc == 0)
-check("Guide: 3 spørgsmål (MitID, ukendt klasse, AI med Claude som standard)", len(prompts) == 3 and "MitID" in prompts[0]
+check("Guide: 4 spørgsmål (MitID, ukendt klasse, AI med Claude som standard, kalender)", len(prompts) == 5 and "MitID" in prompts[0]
       and "Oscar" in prompts[1] and "Hvilken AI" in prompts[2] and "[claude," in prompts[2])
+check("Guide: kalender uden standard, skal vælges", "Hvor skal aftalerne ligge? (icloud/outlook)" in prompts[3]
+      and "Enter" not in prompts[3] and prompts[4] == prompts[3] and cfg["calendar_provider"] == "outlook")
 check("Guide: navne og klasser", [(c["name"], c["class"]) for c in cfg["children"]] == [("Emma", "2.a"), ("Oscar", "4.b")])
 check("Guide: forælderens navn fra Aula", cfg["parent"]["name"] == "Testforælder Hansen" and cfg["parent"]["role"] == "forælder")
 check("Guide: kontaktforælder fundet i grupper", cfg["parent"]["contact_parent_in"] == ["2.a"])

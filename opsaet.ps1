@@ -201,13 +201,14 @@ if (-not $mode) {
 # 3b. Kalender: kun ved ny installation (bagefter: agent.py opsaet --kalender icloud)
 $kalValg = ""
 if (-not (Test-Path (Join-Path $Dir "config.json"))) {
-    Trin "Kalender (Outlook eller iCloud)"
-    Write-Host "  Hvor skal aftalerne ligge?"
-    Write-Host "   1. Outlook (Hotmail eller Outlook.com). Kan ses i Outlook og i Outlook-appen på telefonen."
-    Write-Host "   2. iCloud. Kan ses i Kalender på iPhone, iPad og Mac. Kræver en app-specifik adgangskode"
-    Write-Host "      fra Apple og iCloud Mail til ugemailen."
-    $svar = Read-Host "  Vælg 1 eller 2 [1]"
-    $kalValg = if ($svar -eq "2") { "icloud" } else { "outlook" }
+    Trin "Kalender (iCloud eller Outlook)"
+    Write-Host "  Hvor skal aftalerne ligge? Begge virker på Windows."
+    Write-Host "   1. iCloud: Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail og en"
+    Write-Host "      app-specifik adgangskode fra Apple."
+    Write-Host "   2. Outlook: Outlook og Outlook-appen på telefonen. Kræver en personlig konto (Hotmail,"
+    Write-Host "      Outlook.com eller Live)."
+    do { $svar = Read-Host "  Vælg 1 eller 2" } until ($svar -eq "1" -or $svar -eq "2")
+    $kalValg = if ($svar -eq "1") { "icloud" } else { "outlook" }
 }
 
 # 4. Pakker til agenten

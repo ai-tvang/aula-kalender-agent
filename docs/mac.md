@@ -4,7 +4,7 @@
 
 > **Status:** Mac-versionen er ny og endnu ikke prøvet på en rigtig Mac. Den er testet på en anden computer med falske versioner af nøgleringen, tekstgenkendelsen og launchd. Prøver du den, så skriv gerne i [Discussions](https://github.com/ai-tvang/aula-kalender-agent/discussions), hvordan det gik. Testplanen står i [mac-test.md](mac-test.md).
 
-Agenten virker på Mac på samme måde som på Windows: den læser Aula hver uge, lægger aftalerne i din kalender og sender en ugemail. På Mac er standarden at lægge aftalerne i **iCloud**, så de kan ses i Kalender på iPhone, iPad og Mac. Outlook kan også vælges.
+Agenten virker på Mac på samme måde som på Windows: den læser Aula hver uge, lægger aftalerne i din kalender og sender en ugemail. Du vælger selv, om aftalerne skal ligge i **iCloud** (Kalender på iPhone, iPad og Mac) eller i **Outlook**. Der er ingen standard.
 
 ## Det skal du have
 

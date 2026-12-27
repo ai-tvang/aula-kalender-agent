@@ -136,12 +136,16 @@ if [ "$kun_genveje" -eq 0 ]; then
 
         # 3. Kalender
         trin "Kalender (iCloud eller Outlook)"
-        echo "  Hvor skal aftalerne ligge?"
-        echo "   1. iCloud. Kan ses i Kalender på iPhone, iPad og Mac. Kræver en app-specifik adgangskode"
-        echo "      fra Apple og iCloud Mail til ugemailen."
-        echo "   2. Outlook (Hotmail eller Outlook.com)."
-        read -r -p "  Vælg 1 eller 2 [1] " svar
-        if [ "$svar" = "2" ]; then kal_valg="outlook"; else kal_valg="icloud"; fi
+        echo "  Hvor skal aftalerne ligge? Begge virker på Mac."
+        echo "   1. iCloud: Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail og en"
+        echo "      app-specifik adgangskode fra Apple."
+        echo "   2. Outlook: Outlook og Outlook-appen på telefonen. Kræver en personlig konto (Hotmail,"
+        echo "      Outlook.com eller Live)."
+        svar=""
+        while [ "$svar" != "1" ] && [ "$svar" != "2" ]; do
+            read -r -p "  Vælg 1 eller 2 " svar || stop_med "Intet svar. Kør opsætningen igen."
+        done
+        if [ "$svar" = "1" ]; then kal_valg="icloud"; else kal_valg="outlook"; fi
     fi
 
     # 4. Pakker til agenten

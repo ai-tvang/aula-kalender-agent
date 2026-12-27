@@ -250,9 +250,11 @@ check("opsaet.sh: første kørsel før den ugentlige kørsel", calls_sh.index("u
       < calls_sh.index("uv run agent.py planlaeg"))
 r, calls_sh = run_setup("3\n2\n")
 check("opsaet.sh: API-nøgle og Outlook", "uv run agent.py opsaet --api --kalender outlook" in calls_sh)
-r, calls_sh = run_setup("1\n\n", test=True)
+r, calls_sh = run_setup("1\n\n2\n", test=True)  # tomt kalendersvar gentager spørgsmålet
 check("opsaet.sh testtilstand: tørkørsel og ingen ugentlig kørsel", "uv run agent.py weekly --days 30 --dry-run" in calls_sh
       and not any("planlaeg" in c for c in calls_sh))
+check("opsaet.sh: kalender uden standard (Enter vælger ikke, næste svar gælder)",
+      "uv run agent.py opsaet --ai claude --kalender outlook" in calls_sh)
 (work / "config.json").write_text("{}")
 r, calls_sh = run_setup("")
 check("opsaet.sh genkørsel: ingen nye spørgsmål, guiden spørger selv", "uv run agent.py opsaet" in calls_sh
