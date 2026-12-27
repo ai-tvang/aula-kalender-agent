@@ -21,7 +21,7 @@ Samme adgangskode bruges både til kalenderen og til at sende ugemailen fra din 
 
 ## Vælg iCloud
 
-- **Ny installation:** vælg **iCloud**, når installationen spørger, hvor aftalerne skal ligge. Der er ingen standard; du vælger selv.
+- **Ny installation:** kalenderen vælges ud fra din computer. Er **iCloud til Windows** installeret (og ikke Outlook), bruges iCloud uden at spørge. På en Mac bruges iCloud, medmindre Outlook også er installeret; så bliver du spurgt med iCloud som forslag. Finder den begge eller ingen af dem på Windows, bliver du spurgt.
 - **Skift fra Outlook:** åbn PowerShell i agent-mappen (på Mac: Terminal) og kør
   ```
   uv run --python-preference only-system agent.py opsaet --kalender icloud

@@ -41,7 +41,7 @@ cfg = json.loads((work / "config.json").read_text(encoding="utf-8"))
 check("Guide: kører færdig", rc == 0)
 check("Guide: 4 spørgsmål (MitID, ukendt klasse, AI med Claude som standard, kalender)", len(prompts) == 5 and "MitID" in prompts[0]
       and "Oscar" in prompts[1] and "Hvilken AI" in prompts[2] and "[claude," in prompts[2])
-check("Guide: kalender uden standard, skal vælges", "Hvor skal aftalerne ligge? (icloud/outlook)" in prompts[3]
+check("Guide: intet fundet på computeren -> kalender skal vælges, ingen standard", "Hvor skal aftalerne ligge? (icloud/outlook)" in prompts[3]
       and "Enter" not in prompts[3] and prompts[4] == prompts[3] and cfg["calendar_provider"] == "outlook")
 check("Guide: navne og klasser", [(c["name"], c["class"]) for c in cfg["children"]] == [("Emma", "2.a"), ("Oscar", "4.b")])
 check("Guide: forælderens navn fra Aula", cfg["parent"]["name"] == "Testforælder Hansen" and cfg["parent"]["role"] == "forælder")
@@ -154,6 +154,41 @@ rc = agent.cmd_setup({k: v for k, v in fresh.items()}, True, None)
 cfg13 = json.loads((work / "config.json").read_text(encoding="utf-8"))
 check("opsaet.ps1 valg 3: kun 'Nøgle fra hvem?'", rc == 0 and len(prompts) == 2 and "Nøgle fra hvem" in prompts[1]
       and cfg13["ai_mode"] == "api")
+
+
+# Kalender vælges ud fra computeren ved ny installation
+def pick(icloud, outlook, platform="win32", answers_=()):
+    agent.icloud_installed, agent.outlook_installed = (lambda: icloud), (lambda: outlook)
+    real = agent.sys.platform
+    agent.sys.platform = platform
+    global answers
+    answers = iter(answers_)
+    prompts.clear()
+    try:
+        return agent.choose_calendar(), list(prompts)
+    finally:
+        agent.sys.platform = real
+check("Kalender: kun iCloud til Windows -> iCloud uden spørgsmål", pick(True, False) == ("icloud", []))
+check("Kalender: kun Outlook -> Outlook uden spørgsmål", pick(False, True) == ("outlook", []))
+c, ps = pick(True, True, answers_=["", "icloud"])
+check("Kalender: begge på Windows -> spørger uden standard", c == "icloud" and len(ps) == 2 and "Enter" not in ps[0])
+c, ps = pick(False, False, answers_=["outlook"])
+check("Kalender: ingen fundet -> spørger", c == "outlook" and len(ps) == 1)
+c, ps = pick(True, False, "darwin")
+check("Kalender: Mac uden Outlook -> iCloud uden spørgsmål", (c, ps) == ("icloud", []))
+c, ps = pick(True, True, "darwin", answers_=[""])
+check("Kalender: Mac med Outlook -> spørger, Enter = iCloud", c == "icloud" and len(ps) == 1 and "[icloud, Enter" in ps[0])
+
+
+# Fundet på Windows: mapper fra Microsoft Store (iCloud og ny Outlook)
+import os, tempfile as _tf
+la = Path(_tf.mkdtemp())
+os.environ["LOCALAPPDATA"] = str(la)
+check("Windows: ingen Store-apps fundet", not agent._packages("AppleInc.iCloud") and not agent._packages("Microsoft.OutlookForWindows"))
+(la / "Packages" / "AppleInc.iCloud_nzyj5cx40ttqa").mkdir(parents=True)
+(la / "Packages" / "Microsoft.OutlookForWindows_8wekyb3d8bbwe").mkdir(parents=True)
+check("Windows: iCloud og ny Outlook fra Microsoft Store findes", agent._packages("AppleInc.iCloud")
+      and agent._packages("Microsoft.OutlookForWindows"))
 
 # Gammel config med claude_mode virker stadig
 check("Gammelt felt claude_mode læses", agent.ai_mode({"claude_mode": "api"}) == "api" and agent.ai_mode({}) == "claude-code")

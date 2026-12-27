@@ -243,18 +243,17 @@ def run_setup(answers, *args, test=False):
 
 
 (work / "config.json").unlink(missing_ok=True)
-r, calls_sh = run_setup("1\n1\n")
-check("opsaet.sh: ny installation med Claude og iCloud", "uv run agent.py opsaet --ai claude --kalender icloud" in calls_sh
+r, calls_sh = run_setup("1\n")
+check("opsaet.sh: ny installation med Claude (kalenderen vælger agenten)", "uv run agent.py opsaet --ai claude" in calls_sh
       and r.returncode == 0)
 check("opsaet.sh: første kørsel før den ugentlige kørsel", calls_sh.index("uv run agent.py weekly --days 30")
       < calls_sh.index("uv run agent.py planlaeg"))
-r, calls_sh = run_setup("3\n2\n")
-check("opsaet.sh: API-nøgle og Outlook", "uv run agent.py opsaet --api --kalender outlook" in calls_sh)
-r, calls_sh = run_setup("1\n\n2\n", test=True)  # tomt kalendersvar gentager spørgsmålet
+r, calls_sh = run_setup("3\n")
+check("opsaet.sh: API-nøgle", "uv run agent.py opsaet --api" in calls_sh)
+r, calls_sh = run_setup("1\n", test=True)
 check("opsaet.sh testtilstand: tørkørsel og ingen ugentlig kørsel", "uv run agent.py weekly --days 30 --dry-run" in calls_sh
       and not any("planlaeg" in c for c in calls_sh))
-check("opsaet.sh: kalender uden standard (Enter vælger ikke, næste svar gælder)",
-      "uv run agent.py opsaet --ai claude --kalender outlook" in calls_sh)
+check("opsaet.sh: spørger ikke selv om kalender", not any("--kalender" in c for c in calls_sh))
 (work / "config.json").write_text("{}")
 r, calls_sh = run_setup("")
 check("opsaet.sh genkørsel: ingen nye spørgsmål, guiden spørger selv", "uv run agent.py opsaet" in calls_sh
@@ -272,9 +271,9 @@ tool("curl", f'out=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift
 target = home / "Aula-test"
 e = {**env, "AULA_AGENT_DIR": str(target), "AULA_AGENT_TEST": "1"}
 log.write_text("")
-r = subprocess.run(["bash", str(work / "install.sh")], input="1\n1\n", capture_output=True, text=True, env=e, timeout=60)
+r = subprocess.run(["bash", str(work / "install.sh")], input="1\n", capture_output=True, text=True, env=e, timeout=60)
 check("install.sh: henter, pakker ud og starter opsætningen", (target / "agent.py").exists() and r.returncode == 0
-      and "uv run agent.py opsaet --ai claude --kalender icloud" in log.read_text())
+      and "uv run agent.py opsaet --ai claude" in log.read_text())
 check("install.sh: scripts kan køres", os.access(target / "opsaet.sh", os.X_OK))
 (target / "config.json").write_text("{}")
 log.write_text("")

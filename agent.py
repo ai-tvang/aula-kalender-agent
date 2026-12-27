@@ -575,7 +575,7 @@ def caldav_login_interactive(cfg: dict):
         cfg["caldav_url"] = ask("  Adressen på din CalDAV-kalender (fx https://.../dav/)", "", True)
     while True:
         cfg["caldav_username"] = ask("  Dit Apple-ID (mailadresse)" if icloud else "  Brugernavn",
-                                     cfg.get("caldav_username", ""), True)
+                                     cfg.get("caldav_username") or (detect_apple_id() if icloud else ""), True)
         password = getpass.getpass("  App-specifik adgangskode (vises ikke): ").strip().replace(" ", "")
         if not password:
             print("  Ingen adgangskode indsat.")
@@ -3896,18 +3896,95 @@ def check_protection() -> str | None:
     return None
 
 
+# Hvilken kalender bruger man? ------------------------------------------------ #
+def detect_apple_id() -> str:
+    """Mac: Apple-ID'et, som Mac'en er logget ind på iCloud med. Tom tekst, hvis ingen eller ikke Mac."""
+    if sys.platform != "darwin":
+        return ""
+    import plistlib
+
+    try:
+        res = subprocess.run(["defaults", "export", "MobileMeAccounts", "-"], capture_output=True, timeout=20)
+        for acc in plistlib.loads(res.stdout).get("Accounts") or []:
+            if acc.get("AccountID"):
+                return str(acc["AccountID"])
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _packages(prefix: str) -> bool:
+    """Windows: er en app fra Microsoft Store installeret for brugeren (en mappe i LOCALAPPDATA/Packages)?"""
+    root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Packages"
+    try:
+        return any(root.glob(prefix + "_*"))
+    except OSError:
+        return False
+
+
+def icloud_installed() -> bool:
+    """Mac: altid (Kalender er en del af macOS). Windows: iCloud til Windows (Store eller Apples installation)."""
+    if sys.platform == "darwin":
+        return True
+    if sys.platform != "win32":
+        return False
+    for root in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+        if root and (Path(root) / "Common Files" / "Apple" / "Internet Services" / "iCloud.exe").exists():
+            return True
+    return _packages("AppleInc.iCloud")
+
+
+def outlook_installed() -> bool:
+    """Outlook-programmet: Microsoft Outlook på Mac; klassisk eller ny Outlook på Windows."""
+    if sys.platform == "darwin":
+        return Path("/Applications/Microsoft Outlook.app").exists()
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE"):
+                    return True
+            except OSError:
+                pass
+    except ImportError:
+        pass
+    return _packages("Microsoft.OutlookForWindows")
+
+
+def choose_calendar() -> str:
+    """Vælger kalender ved en ny installation ud fra, hvad der findes på computeren.
+    Kun én af dem: den vælges uden at spørge. Begge eller ingen: der spørges. På Mac foreslås iCloud,
+    fordi Kalender altid er installeret; på Windows er der ingen standard."""
+    found = [p for p, ok in (("icloud", icloud_installed()), ("outlook", outlook_installed())) if ok]
+    other = {"icloud": "outlook", "outlook": "icloud"}
+    heading("3. Kalender (iCloud eller Outlook)")
+    if len(found) == 1:
+        chosen = found[0]
+        why = {"icloud": "Kalender på Mac" if sys.platform == "darwin" else "iCloud til Windows",
+               "outlook": "Outlook"}[chosen]
+        print(f"  Fandt {why} på computeren, så aftalerne lægges i {CALENDAR_LABELS[chosen]}.")
+        print(f"  Vil du hellere bruge {CALENDAR_LABELS[other[chosen]]}, så kør bagefter i agent-mappen: "
+              f"{RUN} opsaet --kalender {other[chosen]}")
+        return chosen
+    if found:
+        print("  Fandt både Kalender (iCloud) og Outlook på computeren.")
+    print("  icloud  = Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail.")
+    print("  outlook = Outlook og Outlook-appen på telefonen. Kræver en personlig Outlook-konto.")
+    default = "icloud" if sys.platform == "darwin" else ""
+    return ask_choice("  Hvor skal aftalerne ligge?", ["icloud", "outlook"], default)
+
+
 def setup_calendar(cfg: dict, provider: str | None = None, ask_provider: bool = False) -> None:
     """Guidens trin 3: login til kalenderen, kalenderen findes eller oprettes, og mailadressen sættes.
-    provider er sat, når installationsscriptet har spurgt (outlook eller icloud). ask_provider: ny
-    installation uden valg; der spørges, og der er ingen standard. Ældre installationer uden feltet
-    bliver på Outlook."""
+    provider er sat med --kalender. ask_provider: ny installation uden valg; kalenderen vælges ud fra
+    computeren (choose_calendar). Ældre installationer uden feltet bliver på Outlook."""
     if provider:
         cfg["calendar_provider"] = provider
     elif ask_provider and not cfg.get("calendar_provider"):
-        heading("3. Kalender (iCloud eller Outlook)")
-        print("  icloud  = Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail.")
-        print("  outlook = Outlook og Outlook-appen på telefonen. Kræver en personlig Outlook-konto.")
-        cfg["calendar_provider"] = ask_choice("  Hvor skal aftalerne ligge?", ["icloud", "outlook"], "")
+        cfg["calendar_provider"] = choose_calendar()
     heading(f"3. {calendar_label(cfg)}-login")
     g = open_calendar(cfg, interactive=True)
     if not cfg.get("notify_email") and g.username:

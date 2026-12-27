@@ -4,7 +4,7 @@
 
 > **Status:** Mac-versionen er ny og endnu ikke prøvet på en rigtig Mac. Den er testet på en anden computer med falske versioner af nøgleringen, tekstgenkendelsen og launchd. Prøver du den, så skriv gerne i [Discussions](https://github.com/ai-tvang/aula-kalender-agent/discussions), hvordan det gik. Testplanen står i [mac-test.md](mac-test.md).
 
-Agenten virker på Mac på samme måde som på Windows: den læser Aula hver uge, lægger aftalerne i din kalender og sender en ugemail. Du vælger selv, om aftalerne skal ligge i **iCloud** (Kalender på iPhone, iPad og Mac) eller i **Outlook**. Der er ingen standard.
+Agenten virker på Mac på samme måde som på Windows: den læser Aula hver uge, lægger aftalerne i din kalender og sender en ugemail. Aftalerne lægges i **iCloud** (Kalender på iPhone, iPad og Mac). Er Microsoft Outlook også installeret, bliver du spurgt, med iCloud som forslag. Apple-ID'et, Mac'en er logget ind med, foreslås ved login.
 
 ## Det skal du have
 
@@ -23,7 +23,7 @@ Agenten virker på Mac på samme måde som på Windows: den læser Aula hver uge
    ```
 3. Følg vinduet. Hav MitID-appen klar, og lav en app-specifik adgangskode til iCloud, når du bliver bedt om det.
 
-Undervejs vælger du AI (Claude eller ChatGPT) og kalender (iCloud eller Outlook). Agenten installerer selv uv (som henter Python), og Claude Code eller Codex, hvis de mangler. Den finder dine børn, klasser og Aula-grupper, opretter kalenderen "Skole og fritid", laver den første kørsel og sætter en ugentlig kørsel op.
+Undervejs vælger du AI (Claude eller ChatGPT). Agenten installerer selv uv (som henter Python), og Claude Code eller Codex, hvis de mangler. Den finder dine børn, klasser og Aula-grupper, opretter kalenderen "Skole og fritid", laver den første kørsel og sætter en ugentlig kørsel op.
 
 Agenten ligger bagefter i `~/Aula-kalenderagent` (mappen med dit brugernavn > Aula-kalenderagent).
 

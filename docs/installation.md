@@ -26,7 +26,7 @@
    1. **Python og uv** installeres automatisk.
    2. **AI:** Du vælger Claude, ChatGPT eller API-nøgle. Med Claude installeres **Claude Code**; du logger ind i browseren og skriver `/exit`, når den er klar. Med ChatGPT installeres **Codex**; du logger ind med din ChatGPT-konto i browseren. På nyere Windows 11 bruger Codex Windows' indbyggede sandkasse (MXC) uden videre. På ældre Windows beder Windows én gang om administrator-godkendelse til Codex' sandkasse. Har du allerede Claude Code eller Codex, bruges det, men du bliver stadig spurgt, så du selv vælger.
    3. **MitID-brugernavn**, og godkendelse i MitID-appen. Agenten henter selv dine børn, deres skole, klasse og Aula-grupper, dit navn og om du er kontaktforælder.
-   4. **Kalender:** du vælger iCloud eller Outlook. Der er ingen standard.
+   4. **Kalender:** iCloud eller Outlook vælges ud fra computeren: iCloud, hvis iCloud til Windows er installeret, Outlook, hvis Outlook-programmet er installeret. Finder den begge eller ingen, bliver du spurgt.
       - **iCloud:** dit Apple-ID og en app-specifik adgangskode fra account.apple.com, og din iCloud-mailadresse til ugemailen. Se [iCloud-kalender](icloud.md).
       - **Outlook:** login med en kode på microsoft.com/link.
 

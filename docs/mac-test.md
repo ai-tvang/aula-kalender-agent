@@ -20,11 +20,12 @@ export AULA_AGENT_BRANCH=mac-version AULA_AGENT_TEST=1 AULA_AGENT_DIR="$HOME/Aul
 curl -fsSL https://raw.githubusercontent.com/ai-tvang/aula-kalender-agent/mac-version/install.sh | bash
 ```
 
-Vælg din AI og **1. iCloud**. Notér:
+Vælg din AI. Kalenderen skal blive iCloud af sig selv (har du Outlook installeret, bliver du spurgt). Notér:
 
 - [ ] Blev uv, Python og evt. Claude Code eller Codex installeret uden fejl?
 - [ ] Virkede MitID-login?
 - [ ] Fandt den dine børn og klasser rigtigt?
+- [ ] Valgte den iCloud, og foreslog den dit Apple-ID?
 - [ ] Blev iCloud-login (Apple-ID + app-specifik adgangskode) godkendt? Fandt eller oprettede den kalenderen "Skole og fritid"?
 - [ ] Blev iCloud Mail godkendt?
 - [ ] Kom tørkørslen igennem? Den slutter med "Tørkørsel færdig" og en sti til ugemailen.

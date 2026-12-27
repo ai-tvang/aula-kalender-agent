@@ -66,7 +66,6 @@ find_codex() {
 if [ "$kun_genveje" -eq 0 ]; then
     ai_valg=""
     api_valg=0
-    kal_valg=""
     if [ ! -f "$dir/config.json" ]; then
         # 2. AI: spørg altid ved ny installation
         trin "AI (Claude eller ChatGPT)"
@@ -134,28 +133,16 @@ if [ "$kun_genveje" -eq 0 ]; then
             fi
         fi
 
-        # 3. Kalender
-        trin "Kalender (iCloud eller Outlook)"
-        echo "  Hvor skal aftalerne ligge? Begge virker på Mac."
-        echo "   1. iCloud: Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail og en"
-        echo "      app-specifik adgangskode fra Apple."
-        echo "   2. Outlook: Outlook og Outlook-appen på telefonen. Kræver en personlig konto (Hotmail,"
-        echo "      Outlook.com eller Live)."
-        svar=""
-        while [ "$svar" != "1" ] && [ "$svar" != "2" ]; do
-            read -r -p "  Vælg 1 eller 2 " svar || stop_med "Intet svar. Kør opsætningen igen."
-        done
-        if [ "$svar" = "1" ]; then kal_valg="icloud"; else kal_valg="outlook"; fi
     fi
 
     # 4. Pakker til agenten
     uv run agent.py --help >/dev/null || stop_med "Kunne ikke hente agentens pakker. Tjek internetforbindelsen og kør scriptet igen."
     ok "pakker hentet"
 
-    # 5. Guiden: MitID, AI og kalender. Børn, klasser og mailadresse findes automatisk.
+    # 5. Guiden: MitID, AI og kalender. Børn, klasser, mailadresse og kalender (iCloud, medmindre Outlook
+    #    også er installeret) findes automatisk.
     args=(opsaet)
     if [ "$api_valg" -eq 1 ]; then args+=(--api); elif [ -n "$ai_valg" ]; then args+=(--ai "$ai_valg"); fi
-    [ -n "$kal_valg" ] && args+=(--kalender "$kal_valg")
     uv run agent.py "${args[@]}" || stop_med "Opsætningen blev ikke færdig. Kør scriptet igen; det, der er gemt, bliver genbrugt."
 
     # 6. Første kørsel (før den ugentlige kørsel sættes op, så de ikke kører samtidig)
