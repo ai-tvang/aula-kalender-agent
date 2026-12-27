@@ -8,6 +8,7 @@
 |---|---|---|
 | `aula_tokens.dat` | At læse dit Aula (beskeder, opslag, børnenes data). Ikke MitID, bank eller borger.dk | Krypteret med Windows (DPAPI) |
 | `graph_token_cache.dat` | At læse og skrive din kalender og sende mail fra din Outlook-konto | Krypteret med Windows (DPAPI) |
+| `kalender_login.dat` | Kun med iCloud: den app-specifikke adgangskode, som giver adgang til iCloud Mail, Kalender og Kontakter. Agenten bruger den kun til kalenderen "Skole og fritid" og til at sende ugemailen | Krypteret med Windows (DPAPI) |
 | `config.json` | Indstillinger. Med API-nøgle også nøglen, som giver adgang til at bruge Claude eller OpenAI på din regning | API-nøglen er krypteret med Windows (DPAPI) |
 | `runs\` | Kopier af det, AI'en læste (beskeder fra andre forældre, referater) og nøglen til dæknavnene (`navne.json`) | Slettes efter 7 dage. Vedhæftede filer og billeder slettes lige efter kørslen |
 
@@ -72,6 +73,7 @@ Ja, Aula-indholdet sendes til Claude (Anthropic) eller ChatGPT (OpenAI), og begg
 ## Sådan trækker du adgangen tilbage
 
 - **Outlook:** account.microsoft.com > Privatliv > Apps og tjenester, fjern "Microsoft Graph Command Line Tools". Slet `graph_token_cache.dat`.
+- **iCloud:** account.apple.com > Log ind og sikkerhed > App-specifikke adgangskoder, fjern "Aula-agent". Slet `kalender_login.dat`.
 - **Aula:** slet `aula_tokens.dat`. Login udløber også af sig selv efter noget tid.
 - **API-nøgle:** slet den på console.anthropic.com under API Keys eller på platform.openai.com under API keys.
 - **Codex (ChatGPT):** kør `codex logout`.

@@ -72,6 +72,7 @@ CONFIG_FILE = BASE / "config.json"
 STATE_FILE = BASE / "state.json"
 GRAPH_CACHE = BASE / "graph_token_cache.dat"
 GRAPH_CACHE_LEGACY = BASE / "graph_token_cache.json"
+CALDAV_SECRET = BASE / "kalender_login.dat"
 AULA_TOKENS = BASE / "aula_tokens.dat"
 RULES_FILE = BASE / "regler.md"
 RUNS_DIR = BASE / "runs"
@@ -360,8 +361,8 @@ class GraphLoginRequired(CalendarLoginRequired):
 #   send_mail(to, subject, html)          ugemail og beskeder om udløbet login
 # Udløbet login rejser CalendarLoginRequired.
 # --------------------------------------------------------------------------- #
-CALENDAR_PROVIDERS = ("outlook",)
-CALENDAR_LABELS = {"outlook": "Outlook"}
+CALENDAR_PROVIDERS = ("outlook", "icloud", "caldav")
+CALENDAR_LABELS = {"outlook": "Outlook", "icloud": "iCloud", "caldav": "CalDAV"}
 
 
 def calendar_provider(cfg: dict) -> str:
@@ -382,13 +383,137 @@ def calendar_label(cfg: dict) -> str:
 
 def calendar_login_command(cfg: dict) -> str:
     """Kommandoen, der logger ind i kalenderen igen."""
-    return {"outlook": "login-outlook"}[calendar_provider(cfg)]
+    return "login-outlook" if calendar_provider(cfg) == "outlook" else "login-kalender"
 
 
 def open_calendar(cfg: dict, interactive: bool = False):
     """Forbinder til kalenderen. interactive=True må spørge brugeren (fx et nyt login)."""
-    calendar_provider(cfg)
+    if calendar_provider(cfg) != "outlook":
+        return open_caldav(cfg, interactive)
     return Graph(cfg, interactive=True) if interactive else Graph(cfg)
+
+
+# iCloud og andre CalDAV-kalendere (koden ligger i caldav_kalender.py) ------ #
+def caldav_settings(cfg: dict) -> dict:
+    """Server, brugernavn og mailserver for iCloud eller en anden CalDAV-kalender."""
+    import caldav_kalender as ck
+
+    icloud = calendar_provider(cfg) == "icloud"
+    username = (cfg.get("caldav_username") or "").strip()
+    sender = (cfg.get("mail_from") or (username if icloud and ck.is_icloud_mail(username) else "")).strip()
+    return {
+        "url": ck.ICLOUD_CALDAV_URL if icloud else (cfg.get("caldav_url") or "").strip(),
+        "username": username,
+        "mail_from": sender,
+        "smtp_host": cfg.get("smtp_host") or (ck.ICLOUD_SMTP_HOST if icloud else ""),
+        "smtp_port": int(cfg.get("smtp_port") or ck.ICLOUD_SMTP_PORT),
+        "smtp_username": cfg.get("smtp_username") or sender,
+    }
+
+
+def read_caldav_password() -> str | None:
+    try:
+        text = read_secret(CALDAV_SECRET)
+    except SecretUnreadable as e:
+        log.warning("%s Log ind i kalenderen igen.", e)
+        return None
+    if not text:
+        return None
+    try:
+        return json.loads(text).get("password") or None
+    except (json.JSONDecodeError, AttributeError):
+        return None
+
+
+def make_caldav(cfg: dict, password: str):
+    import caldav_kalender as ck
+
+    s = caldav_settings(cfg)
+    mail = None
+    if s["smtp_host"] and s["mail_from"]:
+        mail = ck.SmtpMail(s["smtp_host"], s["smtp_port"], s["smtp_username"], password, s["mail_from"])
+    return ck.CalDavCalendar(s["url"], s["username"], password, TZ, login_error=CalendarLoginRequired, mail=mail)
+
+
+def open_caldav(cfg: dict, interactive: bool = False):
+    if interactive:
+        return caldav_login_interactive(cfg)
+    s = caldav_settings(cfg)
+    password = read_caldav_password()
+    if not s["username"] or not password:
+        raise CalendarLoginRequired(f"{calendar_label(cfg)}-login mangler")
+    if not s["url"]:
+        raise RuntimeError('Mangler "caldav_url" i config.json (adressen på din CalDAV-kalender).')
+    cal = make_caldav(cfg, password)
+    cal.home()  # Opdager et afvist login allerede her, så brugeren får den rigtige vejledning
+    return cal
+
+
+ICLOUD_PASSWORD_HOW = [
+    "  Agenten logger ind i iCloud med en app-specifik adgangskode, ikke din normale Apple-adgangskode:",
+    "  1. Gå til account.apple.com i en browser, og log ind.",
+    "  2. Vælg Log ind og sikkerhed > App-specifikke adgangskoder.",
+    "  3. Lav en ny adgangskode, og kald den fx Aula-agent. Den ligner xxxx-xxxx-xxxx-xxxx.",
+    "  Det kræver totrinsgodkendelse på dit Apple-ID. Du kan trække adgangskoden tilbage samme sted.",
+]
+ICLOUD_MAIL_HOW = [
+    "  Ugemailen sendes fra din iCloud-mailadresse (slutter på @icloud.com, @me.com eller @mac.com).",
+    "  Har du ikke iCloud Mail, så slå det til på iPhone: Indstillinger > dit navn > iCloud > iCloud Mail.",
+]
+
+
+def caldav_login_interactive(cfg: dict):
+    """Spørger om Apple-ID (eller brugernavn) og app-specifik adgangskode, tester dem og gemmer
+    adgangskoden krypteret. Returnerer den åbne kalender."""
+    import caldav_kalender as ck
+
+    icloud = calendar_provider(cfg) == "icloud"
+    if icloud:
+        for line in ICLOUD_PASSWORD_HOW:
+            print(line)
+    elif not cfg.get("caldav_url"):
+        cfg["caldav_url"] = ask("  Adressen på din CalDAV-kalender (fx https://.../dav/)", "", True)
+    while True:
+        cfg["caldav_username"] = ask("  Dit Apple-ID (mailadresse)" if icloud else "  Brugernavn",
+                                     cfg.get("caldav_username", ""), True)
+        password = getpass.getpass("  App-specifik adgangskode (vises ikke): ").strip().replace(" ", "")
+        if not password:
+            print("  Ingen adgangskode indsat.")
+            continue
+        try:
+            cal = make_caldav(cfg, password)
+            cal.home()
+            break
+        except CalendarLoginRequired:
+            print("  Login blev afvist. Tjek Apple-ID'et, og lav evt. en ny app-specifik adgangskode.")
+        except Exception as e:  # noqa: BLE001
+            print(f"  Kunne ikke forbinde til kalenderen: {_short(e)}")
+        if not ask_yes("  Prøv igen?", True):
+            raise RuntimeError("Login til kalenderen blev ikke gennemført.")
+    print("  OK: logget ind i kalenderen.")
+    if icloud:
+        sender = caldav_settings(cfg)["mail_from"]
+        if not sender:
+            for line in ICLOUD_MAIL_HOW:
+                print(line)
+        while True:
+            if not sender:
+                sender = ask("  Din iCloud-mailadresse", cfg.get("mail_from", ""), True).strip()
+            cfg["mail_from"] = sender
+            cal = make_caldav(cfg, password)
+            err = cal.mail.check() if cal.mail else "ingen mailserver"
+            if err is None:
+                print(f"  OK: ugemailen sendes fra {sender}.")
+                break
+            print(f"  Kunne ikke logge ind på iCloud Mail med {sender}: {err}")
+            if not ck.is_icloud_mail(sender):
+                print("  Adressen skal være din iCloud-mailadresse, ikke fx en Gmail-adresse.")
+            sender = ""
+            if not ask_yes("  Prøv en anden adresse?", True):
+                print("  Ugemailen kan ikke sendes, før iCloud Mail virker. Kør opsætningen igen bagefter.")
+                break
+    write_secret(CALDAV_SECRET, json.dumps({"password": password}))
+    return cal
 
 
 # Microsoft Graph (Outlook) ------------------------------------------------ #
@@ -3577,8 +3702,11 @@ def check_protection() -> str | None:
     return None
 
 
-def setup_calendar(cfg: dict) -> None:
-    """Guidens trin 3: login til kalenderen, kalenderen findes eller oprettes, og mailadressen sættes."""
+def setup_calendar(cfg: dict, provider: str | None = None) -> None:
+    """Guidens trin 3: login til kalenderen, kalenderen findes eller oprettes, og mailadressen sættes.
+    provider er sat, når installationsscriptet har spurgt (outlook eller icloud)."""
+    if provider:
+        cfg["calendar_provider"] = provider
     heading(f"3. {calendar_label(cfg)}-login")
     g = open_calendar(cfg, interactive=True)
     if not cfg.get("notify_email") and g.username:
@@ -3588,14 +3716,16 @@ def setup_calendar(cfg: dict) -> None:
     g.calendar_id(cfg["calendar_name"])
 
 
-def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | None = None) -> int:
+def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | None = None,
+              calendar: str | None = None) -> int:
     print("Opsætning af Aula-kalenderagenten. Det tager et par minutter.")
+    cal = CALENDAR_LABELS.get(calendar or str((existing or {}).get("calendar_provider") or "outlook").lower(), "Outlook")
     heading("Dine data")
-    print("  Dit login til Aula og Outlook gemmes krypteret her på computeren. Det kan kun bruges")
+    print(f"  Dit login til Aula og {cal} gemmes krypteret her på computeren. Det kan kun bruges")
     print("  af din Windows-bruger og sendes ikke til nogen. Din MitID-adgangskode gemmes slet ikke.")
     print("  For at finde datoerne sender agenten ugens opslag og beskeder fra Aula til den AI, du")
     print("  vælger (Claude fra Anthropic eller ChatGPT fra OpenAI), som læser dem. Ellers deles intet")
-    print("  med andre end din egen Outlook.")
+    print(f"  med andre end din egen {cal}.")
     err = check_protection()
     if err:
         print(f"STOP: Windows-krypteringen af login-filer virker ikke på denne computer ({err}).")
@@ -3643,7 +3773,7 @@ def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | No
     setup_ai(cfg, force_api, provider)
     save_json(CONFIG_FILE, cfg)
 
-    setup_calendar(cfg)
+    setup_calendar(cfg, calendar)
     save_json(CONFIG_FILE, cfg)
     print(f"  OK: kalenderen '{cfg['calendar_name']}' er klar, og ugemailen går til {cfg['notify_email']}.")
 
@@ -3984,13 +4114,15 @@ def main() -> int:
                          "Bruges af den planlagte opgave ved logon og oplåsning")
     ap.add_argument("--api", action="store_true", help="Brug API-nøgle i stedet for Claude Code eller Codex (kun opsaet)")
     ap.add_argument("--ai", choices=["claude", "chatgpt"], default=None, help="Vælg AI (kun opsaet)")
+    ap.add_argument("--kalender", choices=["outlook", "icloud"], default=None,
+                    help="Vælg kalender: outlook eller icloud (kun opsaet)")
     args = ap.parse_args()
 
     setup_logging()
     cfg = load_json(CONFIG_FILE, None)
     if args.command == "opsaet":
         try:
-            return cmd_setup(cfg, args.api, args.ai)
+            return cmd_setup(cfg, args.api, args.ai, args.kalender)
         except (KeyboardInterrupt, EOFError):
             print("\nAfbrudt. Intet er gemt.")
             return 1

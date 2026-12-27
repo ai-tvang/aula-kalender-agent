@@ -31,8 +31,10 @@ Du kan også rette filen selv. Felterne:
 |---|---|
 | `mitid_username` | Dit MitID-brugernavn, ikke dit Aula-brugernavn. Find det på mitid.dk. |
 | `mitid_identity` | Har du flere identiteter i MitID (fx et firma), så nummeret på dig selv i listen. Normalt 1. |
-| `calendar_name` | Navnet på Outlook-kalenderen. Den oprettes automatisk. |
-| `notify_email` | Hvor ugemailen og beskeder om udløbet login sendes hen. Standard er den Outlook-konto, du logger ind med. |
+| `calendar_provider` | Hvor aftalerne ligger: `outlook` (standard) eller `icloud`. Se [iCloud-kalender](icloud.md). |
+| `calendar_name` | Navnet på kalenderen. Den oprettes automatisk. |
+| `notify_email` | Hvor ugemailen og beskeder om udløbet login sendes hen. Standard er den konto, du logger ind med i kalenderen. |
+| `caldav_username` / `mail_from` | Kun iCloud: dit Apple-ID og den iCloud-mailadresse, ugemailen sendes fra. |
 | `parent.name` | Dit navn præcis som det står i Aula. Bruges til at genkende dine egne beskeder. |
 | `parent.role` | `forælder` (standard), `far` eller `mor`. Med `far` eller `mor` sorteres arrangementer kun for det andet køn fra. |
 | `parent.contact_parent_in` | Klasser, hvor du er kontaktforælder. Findes automatisk ud fra dine Aula-grupper. |
@@ -123,6 +125,7 @@ Søndagens ugemail siger det øverst. Ved den daglige kørsel får du en mail (e
 
 - **Aula:** søg på Aula-agent i Start-menuen, vælg **Aula-agent log ind på Aula igen**, og godkend i MitID-appen. Agenten kører bagefter af sig selv.
 - **Outlook:** **Aula-agent log ind på Outlook igen** i Start-menuen.
+- **iCloud:** lav en ny app-specifik adgangskode på account.apple.com, og kør **Aula-agent log ind på iCloud igen** i Start-menuen.
 - **Claude Code:** kør `claude`, skriv `/login`, og afslut med `/exit`. Kør derefter `agent.py weekly`.
 - **Codex (ChatGPT):** kør **Aula-agent opsætning** fra Start-menuen, og sig ja til at logge ind i Codex. Kør derefter **Aula-agent kør nu**.
 - **API-nøgle afvist:** lav en ny nøgle på console.anthropic.com eller platform.openai.com, og ret `anthropic_api_key` eller `openai_api_key` i `config.json` (eller kør **Aula-agent opsætning**).

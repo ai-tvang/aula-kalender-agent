@@ -11,6 +11,7 @@ $navne = @{
     "weekly" = "Læser Aula og opdaterer kalenderen"
     "login-aula" = "Nyt MitID-login til Aula. Godkend i MitID-appen."
     "login-outlook" = "Nyt Outlook-login"
+    "login-kalender" = "Nyt login til kalenderen"
 }
 $fejl = $false
 foreach ($kommando in $args) {

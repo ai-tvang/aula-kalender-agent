@@ -198,15 +198,29 @@ if (-not $mode) {
     Installer-Codex
 }
 
+# 3b. Kalender: kun ved ny installation (bagefter: agent.py opsaet --kalender icloud)
+$kalValg = ""
+if (-not (Test-Path (Join-Path $Dir "config.json"))) {
+    Trin "Kalender (Outlook eller iCloud)"
+    Write-Host "  Hvor skal aftalerne ligge?"
+    Write-Host "   1. Outlook (Hotmail eller Outlook.com). Kan ses i Outlook og i Outlook-appen på telefonen."
+    Write-Host "   2. iCloud. Kan ses i Kalender på iPhone, iPad og Mac. Kræver en app-specifik adgangskode"
+    Write-Host "      fra Apple og iCloud Mail til ugemailen."
+    $svar = Read-Host "  Vælg 1 eller 2 [1]"
+    $kalValg = if ($svar -eq "2") { "icloud" } else { "outlook" }
+}
+
 # 4. Pakker til agenten
 uv run --python-preference only-system agent.py --help | Out-Null
 if ($LASTEXITCODE -ne 0) { Stop-Med "Kunne ikke hente agentens pakker. Tjek internetforbindelsen og kør scriptet igen." }
 Ok "pakker hentet"
 
 # 5. Guiden: MitID, AI og Outlook. Børn, klasser og mailadresse findes automatisk.
-if ($apiValg) { uv run --python-preference only-system agent.py opsaet --api }
-elseif ($aiValg) { uv run --python-preference only-system agent.py opsaet --ai $aiValg }
-else { uv run --python-preference only-system agent.py opsaet }
+$opsaetArgs = @("opsaet")
+if ($apiValg) { $opsaetArgs += "--api" }
+elseif ($aiValg) { $opsaetArgs += @("--ai", $aiValg) }
+if ($kalValg) { $opsaetArgs += @("--kalender", $kalValg) }
+uv run --python-preference only-system agent.py @opsaetArgs
 if ($LASTEXITCODE -ne 0) { Stop-Med "Opsætningen blev ikke færdig. Kør scriptet igen; det, der er gemt, bliver genbrugt." }
 }
 
@@ -288,7 +302,18 @@ try {
     }
     Ny-Genvej "Aula-agent kør nu" $ps "-NoProfile -ExecutionPolicy Bypass -File `"$koer`" weekly" "Læs Aula og opdater kalenderen nu"
     Ny-Genvej "Aula-agent log ind på Aula igen" $ps "-NoProfile -ExecutionPolicy Bypass -File `"$koer`" login-aula weekly" "Nyt MitID-login, når Aula-login er udløbet"
-    Ny-Genvej "Aula-agent log ind på Outlook igen" $ps "-NoProfile -ExecutionPolicy Bypass -File `"$koer`" login-outlook weekly" "Nyt Outlook-login"
+    $kalender = "outlook"
+    try {
+        $c = Get-Content (Join-Path $Dir "config.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($c.calendar_provider) { $kalender = "$($c.calendar_provider)".ToLower() }
+    } catch {}
+    if ($kalender -eq "outlook") {
+        Remove-Item -LiteralPath (Join-Path $menu "Aula-agent log ind på iCloud igen.lnk") -Force -ErrorAction SilentlyContinue
+        Ny-Genvej "Aula-agent log ind på Outlook igen" $ps "-NoProfile -ExecutionPolicy Bypass -File `"$koer`" login-outlook weekly" "Nyt Outlook-login"
+    } else {
+        Remove-Item -LiteralPath (Join-Path $menu "Aula-agent log ind på Outlook igen.lnk") -Force -ErrorAction SilentlyContinue
+        Ny-Genvej "Aula-agent log ind på iCloud igen" $ps "-NoProfile -ExecutionPolicy Bypass -File `"$koer`" login-kalender weekly" "Ny app-specifik adgangskode til iCloud"
+    }
     Ny-Genvej "Aula-agent opsætning" $ps "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Dir 'opsaet.ps1')`" -Pause" "Kør opsætningen igen, fx efter nyt skoleår"
     Ny-Genvej "Aula-agent åbn mappen" (Join-Path $env:SystemRoot "explorer.exe") "`"$Dir`"" "Indstillinger, regler og log"
     Ok "Søg på Aula-agent i Start-menuen: Aula-agent kør nu, Aula-agent log ind på Aula igen, Aula-agent opsætning m.fl."
@@ -313,7 +338,12 @@ if ($Test -and $LASTEXITCODE -eq 0) {
     Write-Host "Testen er færdig. Intet er skrevet i kalenderen eller sendt. Ugemailen ligger i runs-mappen." -ForegroundColor Green
 } elseif ($LASTEXITCODE -eq 0) {
     Write-Host ""
-    Write-Host "Opsætningen er færdig. Tjek din mail og kalenderen 'Skole og fritid' i Outlook." -ForegroundColor Green
+    $hvor = "Outlook"
+    try {
+        $c = Get-Content (Join-Path $Dir "config.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ("$($c.calendar_provider)".ToLower() -eq "icloud") { $hvor = "Kalender på din iPhone" }
+    } catch {}
+    Write-Host "Opsætningen er færdig. Tjek din mail og kalenderen 'Skole og fritid' i $hvor." -ForegroundColor Green
 } else {
     Write-Host ""
     Write-Host "Opsætningen er færdig, men første kørsel gav en fejl. Se ugemailen eller logs\agent.log." -ForegroundColor Yellow

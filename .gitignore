@@ -5,6 +5,7 @@ manuelle_aftaler.json
 graph_token_cache.json
 graph_token_cache.dat
 aula_tokens.dat
+kalender_login.dat
 *.dat
 runs/
 logs/
