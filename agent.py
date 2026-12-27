@@ -3702,11 +3702,18 @@ def check_protection() -> str | None:
     return None
 
 
-def setup_calendar(cfg: dict, provider: str | None = None) -> None:
+def setup_calendar(cfg: dict, provider: str | None = None, ask_provider: bool = False) -> None:
     """Guidens trin 3: login til kalenderen, kalenderen findes eller oprettes, og mailadressen sættes.
-    provider er sat, når installationsscriptet har spurgt (outlook eller icloud)."""
+    provider er sat, når installationsscriptet har spurgt (outlook eller icloud). ask_provider: ny
+    installation uden valg; der spørges, og der er ingen standard. Ældre installationer uden feltet
+    bliver på Outlook."""
     if provider:
         cfg["calendar_provider"] = provider
+    elif ask_provider and not cfg.get("calendar_provider"):
+        heading("3. Kalender (iCloud eller Outlook)")
+        print("  icloud  = Kalender på iPhone, iPad og Mac. Kræver et Apple-ID med iCloud Mail.")
+        print("  outlook = Outlook og Outlook-appen på telefonen. Kræver en personlig Outlook-konto.")
+        cfg["calendar_provider"] = ask_choice("  Hvor skal aftalerne ligge?", ["icloud", "outlook"], "")
     heading(f"3. {calendar_label(cfg)}-login")
     g = open_calendar(cfg, interactive=True)
     if not cfg.get("notify_email") and g.username:
@@ -3719,13 +3726,14 @@ def setup_calendar(cfg: dict, provider: str | None = None) -> None:
 def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | None = None,
               calendar: str | None = None) -> int:
     print("Opsætning af Aula-kalenderagenten. Det tager et par minutter.")
-    cal = CALENDAR_LABELS.get(calendar or str((existing or {}).get("calendar_provider") or "outlook").lower(), "Outlook")
+    chosen = calendar or (str((existing or {}).get("calendar_provider") or "outlook").lower() if existing else None)
+    cal = CALENDAR_LABELS.get(chosen or "", "kalenderen")  # ny installation uden valg: "kalenderen"
     heading("Dine data")
     print(f"  Dit login til Aula og {cal} gemmes krypteret her på computeren. Det kan kun bruges")
     print("  af din Windows-bruger og sendes ikke til nogen. Din MitID-adgangskode gemmes slet ikke.")
     print("  For at finde datoerne sender agenten ugens opslag og beskeder fra Aula til den AI, du")
     print("  vælger (Claude fra Anthropic eller ChatGPT fra OpenAI), som læser dem. Ellers deles intet")
-    print(f"  med andre end din egen {cal}.")
+    print(f"  med andre end din egen {cal if chosen else 'kalender'}.")
     err = check_protection()
     if err:
         print(f"STOP: Windows-krypteringen af login-filer virker ikke på denne computer ({err}).")
@@ -3773,7 +3781,7 @@ def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | No
     setup_ai(cfg, force_api, provider)
     save_json(CONFIG_FILE, cfg)
 
-    setup_calendar(cfg, calendar)
+    setup_calendar(cfg, calendar, ask_provider=existing is None)
     save_json(CONFIG_FILE, cfg)
     print(f"  OK: kalenderen '{cfg['calendar_name']}' er klar, og ugemailen går til {cfg['notify_email']}.")
 
