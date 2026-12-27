@@ -17,3 +17,6 @@ agent.lock
 __pycache__/
 *.pyc
 .venv/
+
+# Mac: besked, hvis der kræves handling
+AULA-AGENT - HANDLING KRÆVET.txt

@@ -12,6 +12,7 @@
 - Dæknavne kan ramme forkert: et fornavn, der også er et almindeligt ord (fx Storm, Liv eller Bjørn), kan blive erstattet midt i en sætning, hvor det ikke var et navn. Det rettes tilbage i resultatet, men kan gøre AI'en lidt mindre præcis.
 - Ord om sygdom, diagnoser og medicin findes ud fra en fast ordliste. Den fanger ikke alle beskrivelser, og den kan ramme et ord for meget. Det rigtige ord sættes ind igen bagefter.
 - Testet på Windows med Outlook. iCloud-kalenderen er testet mod en CalDAV-testserver (Radicale) og med iClouds svarformat, men endnu ikke på en rigtig iCloud-konto. Google Kalender understøttes ikke endnu.
+- Mac-versionen er ikke prøvet på en rigtig Mac endnu. Nøgleringen, Apple Vision, launchd og genvejene er testet med falske versioner. Se [Mac](mac.md) og [testplanen](mac-test.md).
 - Med iCloud sendes ugemailen gennem iCloud Mail. Har du ikke en iCloud-mailadresse, kan ugemailen ikke sendes. Andre mailservere kan sættes i config.json (`smtp_host` m.fl.), men bruger samme adgangskode som kalenderen.
 
 ## Muligt senere arbejde
