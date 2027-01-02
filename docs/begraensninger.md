@@ -17,6 +17,5 @@
 
 ## Muligt senere arbejde
 
-- **Lærerinitialer.** Aula har initialer på alle profiler, også børn og forældre. Står en lærers initialer i skemaet eller en ugeplan, sendes de i dag, som de står. Agenten kunne skjule medarbejdernes initialer på samme måde som navnene. At skjule alle initialer ville ramme almindelige forkortelser.
 - **Navne, der ikke står på Aulas lister.** Bedsteforældre, trænere og personer, der står i Aula under et andet navn (fx ved navne- og adressebeskyttelse), bliver ikke skjult. En liste over danske fornavne kunne fange flere af dem, men rammer også almindelige ord og navne på fx film og bøger. Det er derfor ikke lavet endnu.
 - **Andre kalendere og mailtjenester**, fx Google.

@@ -2899,6 +2899,45 @@ def parse_group_members(data) -> list[tuple[str, str]]:
     return people
 
 
+# Medarbejderes initialer (Aulas "shortName"), fx "ANJ". Skjules som medarbejderens dæknavn.
+# Forkortelser, der også bruges som almindelige ord i skolens beskeder, skjules ikke.
+INITIALS_ALSO_WORDS = {
+    "SFO", "OK", "IT", "PPR", "DK", "PC", "TV", "AI", "ID", "EU", "FN", "USA", "PDF", "MGP", "DSB", "DR", "TV2",
+    "FAQ", "HR", "KL", "NB", "OBS", "PS", "SMS", "UV", "DGI", "DBU", "DIF", "BUPL", "DLF", "GO", "OG", "I", "ER",
+    "AULA", "LEGO", "MOMS", "NEJ", "JA", "HEJ", "TAK", "ALLE", "DAG", "UGE", "FRI", "MAD", "BUS",
+}
+
+
+def _valid_initials(short: str) -> str | None:
+    """Initialer med 2-4 bogstaver, skrevet med store bogstaver. Ellers None."""
+    s = (short or "").strip().upper()
+    if 2 <= len(s) <= 4 and all(ch.isalpha() for ch in s) and s not in INITIALS_ALSO_WORDS:
+        return s
+    return None
+
+
+def parse_employee_initials(data) -> dict[str, str]:
+    """Medarbejderes initialer -> fulde navn ud af groups.getMembershipsLight (samme former som
+    parse_group_members). Kun medarbejdere; børns og forældres initialer bruges ikke."""
+    out: dict[str, str] = {}
+    if not isinstance(data, list):
+        return out
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        outer_role = str(item.get("portalRole") or item.get("role") or "")
+        profiles = item.get("institutionProfiles")
+        for p in profiles if isinstance(profiles, list) else [item]:
+            if not isinstance(p, dict):
+                continue
+            role = str(p.get("portalRole") or p.get("role") or outer_role).lower()
+            ini = _valid_initials(str(p.get("shortName") or ""))
+            name = _profile_name(p)
+            if role == "employee" and ini and name:
+                out.setdefault(ini, name)
+    return out
+
+
 async def _group_members(client, group_id) -> list[tuple[str, str]]:
     """Henter gruppens medlemmer direkte, for aula-biblioteket springer Aulas nuværende poster over."""
     resp = await client._request_with_version_retry(
@@ -2906,6 +2945,7 @@ async def _group_members(client, group_id) -> list[tuple[str, str]]:
     resp.raise_for_status()
     data = resp.json().get("data", [])
     people = parse_group_members(data)
+    _names_state.setdefault("initials", {}).update(parse_employee_initials(data))
     if not people and isinstance(data, list) and data:
         # Kun nøglerne logges, aldrig navnene, så formen kan rettes, hvis Aula ændrer den igen.
         shape = sorted({k for item in data if isinstance(item, dict) for k in item})
@@ -2922,6 +2962,7 @@ async def fetch_people(client, prof) -> list[tuple[str, str]]:
     _names_state["family"] = {"parent": str(getattr(prof, "display_name", "") or ""),
                               "children": [str(getattr(c, "name", "") or "") for c in prof.children]}
     _names_state["groups"] = {}
+    _names_state["initials"] = {}
     try:
         for c in prof.children:
             for g in await client.get_groups(child_institution_profile_ids=[c.id]):
@@ -2977,7 +3018,7 @@ class NameMask:
     """
 
     def __init__(self, cfg: dict, people: list[tuple[str, str]], family: dict | None = None,
-                 groups: dict | None = None, participants: dict | None = None):
+                 groups: dict | None = None, participants: dict | None = None, initials: dict | None = None):
         self.cfg = cfg
         self.persons: dict[tuple, dict] = {}   # navnets ord -> person
         self.by_first: dict[str, list[dict]] = {}
@@ -2990,6 +3031,10 @@ class NameMask:
         self.sur_alias: dict[str, str] = {}    # efternavn alene -> dæknavn
         self.contact: dict[tuple, str] = {}    # (slags, mail/telefon/adresse) -> dæknavn
         self.participants = participants or {}
+        # Medarbejderes initialer -> fulde navn. Skjules som samme dæknavn som navnet ("Medarbejder 3").
+        self.initials = {k: v for k, v in (initials or {}).items() if _valid_initials(k) == k}
+        self.ini_alias: dict[str, str] = {}
+        self._irx = None
         self._rx = None
         self._srx = None
         family = family or {}
@@ -3211,7 +3256,23 @@ class NameMask:
             out.append(text[pos: m.start()] + alias)
             pos = end
         out.append(text[pos:])
-        return self._mask_surnames("".join(out))
+        return self._mask_initials(self._mask_surnames("".join(out)))
+
+    def _initials_alias(self, ini: str) -> str:
+        if ini not in self.ini_alias:
+            toks = _name_tokens(self.initials[ini])
+            person = self.persons.get(tuple(t.lower() for t in toks)) if toks else None
+            self.ini_alias[ini] = self._person_alias(person) if person else self._alias("Medarbejder", ini)
+        return self.ini_alias[ini]
+
+    def _mask_initials(self, text: str) -> str:
+        """Medarbejderes initialer, fx "Hilsen ANJ" eller "Dansk (MH)". Kun med store bogstaver og som helt ord."""
+        if not text or not self.initials:
+            return text
+        if self._irx is None:
+            keys = sorted(self.initials, key=len, reverse=True)
+            self._irx = re.compile(r"(?<![\w\-])(" + "|".join(re.escape(k) for k in keys) + r")(?![\w\-])")
+        return self._irx.sub(lambda m: self._initials_alias(m.group(1)), text)
 
     def _mask_surnames(self, text: str) -> str:
         """Kendte efternavne, der står alene, fx "Dansk med Hansen" eller "Fru Hansen"."""
@@ -3356,7 +3417,7 @@ def run_ai(cfg: dict, payload: dict, run_dir: Path) -> dict:
     names = None
     if cfg.get("hide_names", True):
         names = NameMask(cfg, _names_state.get("people") or [], _names_state.get("family"),
-                         _names_state.get("groups"), _names_state.get("participants"))
+                         _names_state.get("groups"), _names_state.get("participants"), _names_state.get("initials"))
         names.add_from_payload(payload)
         payload = copy.deepcopy(payload)
         names.opaque_keys(payload)

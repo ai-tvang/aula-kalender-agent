@@ -47,7 +47,7 @@ Agenten filtrerer ikke på dine børn, før indholdet sendes. Den sender alle op
 - Personer, der står med et andet navn i Aula end det, der bruges i teksten. Har fx et barn og en forælder navne- og adressebeskyttelse, står de i Aula under et andet navn. Skriver de selv eller andre deres rigtige navn eller adresse i en besked, kan det komme med til AI'en.
 - Mellemnavne, der ikke står på listerne, og efternavne, der også er almindelige ord, først i en sætning (fx "Skov").
 - Beskrivelser af helbred eller private forhold uden et ord, agenten kender, fx "tåler ikke nødder" eller "går til samtaler hver tirsdag", og stavefejl i helbredsord.
-- Lærerinitialer, fx i skemaet.
+- Lærerinitialer, der ikke står på gruppelisterne, er skrevet med små bogstaver eller også er en almindelig forkortelse (fx SFO, IT, PPR). Medarbejdernes initialer fra gruppelisterne (2-4 store bogstaver, fx "Hilsen ANJ") skjules som medarbejderens dæknavn.
 - Navne i billeder med utydelig tekst.
 - Udenlandske telefonnumre, numre skrevet på andre måder (fx 12-34-56-78) og adresser uden postnummer og uden en typisk endelse som -vej eller -gade.
 

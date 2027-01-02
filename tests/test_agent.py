@@ -270,6 +270,26 @@ hugo = nx["threads"][0]["subject"].split("s fød")[0]
 back = nm.restore({"title": f"{hugo}s fødselsdag", "notes": f"{nx['threads'][0]['messages'][0]['sender']} inviterer.", "key": "aula:1:barn-1"})
 check("Navne: sættes tilbage i svaret", back["title"] == "Hugos fødselsdag" and back["notes"] == "Louise inviterer." and back["key"] == "aula:1:barn-1")
 check("Navne: to med samme fornavn holdes adskilt", sorted(v for v in nm.back.values() if v.startswith("Ida")) == ["Ida", "Ida Lund"])
+# Medarbejderes initialer (hul 3)
+ini_data = [{"portalRole": "employee", "institutionProfiles": [
+                {"fullName": "Anne Nielsen Jensen", "shortName": "ANJ"}, {"fullName": "Mads Holm", "shortName": "mh"},
+                {"fullName": "Sofie Fritidsleder", "shortName": "SFO"}, {"fullName": "Ole Lang", "shortName": "OLANG"}]},
+            {"portalRole": "child", "institutionProfiles": [{"fullName": "Hugo Jensen", "shortName": "HJ"}]},
+            {"institutionProfileId": 7, "portalRole": "employee", "fullName": "Bo Bach", "shortName": "BB"}]
+ini = agent.parse_employee_initials(ini_data)
+check("Initialer: kun medarbejdere, 2-4 bogstaver, små gøres store, forkortelser som SFO droppes",
+      ini == {"ANJ": "Anne Nielsen Jensen", "MH": "Mads Holm", "BB": "Bo Bach"})
+inm = agent.NameMask(ncfg, agent.parse_group_members(ini_data), initials=ini)
+out = inm.mask({"t": "Tak for i dag. Hilsen ANJ. Dansk (MH) og SFO lukker kl. 17. Anne Nielsen Jensen kommer. anj, ANJ-gruppen, BBQ"})["t"]
+check("Initialer: skjules som samme dæknavn som navnet", "ANJ." not in out and "(MH)" not in out
+      and out.count(inm.ini_alias["ANJ"]) == 2 and inm.ini_alias["ANJ"].startswith("Medarbejder"))
+check("Initialer: SFO, små bogstaver, ord med bindestreg og længere ord røres ikke",
+      "SFO lukker" in out and "anj," in out and "ANJ-gruppen" in out and "BBQ" in out)
+check("Initialer: sættes tilbage som navnet", inm.restore(out).startswith("Tak for i dag. Hilsen Anne."))
+check("Initialer: uden initialer ændres intet", agent.NameMask(ncfg, [], initials={}).mask_text("Hilsen ANJ") == "Hilsen ANJ")
+only = agent.NameMask(ncfg, [], initials={"KL": "Karen Lund", "PQ": "Per Q"})
+check("Initialer: medarbejder uden navn på listen får eget dæknavn; forkortelser i listen ignoreres",
+      only.mask_text("Hilsen PQ og KL") == "Hilsen Medarbejder 1 og KL" and only.restore("Medarbejder 1") == "PQ")
 check("Navne: uden navneliste ændres intet", agent.NameMask(ncfg, []).mask({"t": "Hugo kommer"}) == {"t": "Hugo kommer"})
 
 # 2h. Gruppelister i Aulas nuværende form (én post pr. rolle med institutionProfiles) og tavs fejl
