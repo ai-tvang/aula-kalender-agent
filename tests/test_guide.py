@@ -12,6 +12,7 @@ import agent  # noqa: E402
 # Guiden testes som på en computer uden Windows' og Mac's installationstrin (de spørger om at installere
 # Claude Code/Codex), så spørgsmålene er de samme på Linux, Windows og Mac i GitHub Actions.
 agent.IS_WINDOWS = agent.IS_MAC = False
+agent.icloud_installed = agent.outlook_installed = lambda: False  # kalenderen vælges i testene
 
 fails = 0
 def check(name, cond):
