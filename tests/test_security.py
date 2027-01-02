@@ -206,6 +206,9 @@ check("Sandkassetest: manglende sandkasse giver sandkasse-fejl", "sandkasse kan 
 cfg = {"openai_api_key": "sk-proj-klar", "ai_mode": "openai-api"}
 check("OpenAI-nøgle: krypteres", agent.protect_config_secrets(cfg) and cfg["openai_api_key"].startswith("DPAPI1:"))
 check("OpenAI-nøgle: bruges dekrypteret", agent.openai_key(cfg) == "sk-proj-klar")
+cfg = {"gemini_api_key": "AIza-klar", "ai_mode": "gemini-api"}
+check("Gemini-nøgle: krypteres", agent.protect_config_secrets(cfg) and cfg["gemini_api_key"].startswith("DPAPI1:"))
+check("Gemini-nøgle: bruges dekrypteret", agent.gemini_key(cfg) == "AIza-klar")
 
 check("Selvtest: virker med kryptering", agent.check_protection() is None)
 real = agent._dpapi

@@ -45,6 +45,7 @@ AI'en kan køre på fire måder ("ai_mode" i config.json):
 - "api": API-nøgle fra console.anthropic.com ("anthropic_api_key"), betaling pr. forbrug.
 - "codex": Codex CLI ("codex"-kommandoen), tæller i dit ChatGPT-abonnement.
 - "openai-api": API-nøgle fra platform.openai.com ("openai_api_key"), betaling pr. forbrug.
+- "gemini-api": API-nøgle fra aistudio.google.com ("gemini_api_key") med betaling slået til, betaling pr. forbrug.
 """
 from __future__ import annotations
 
@@ -2104,13 +2105,16 @@ def cleanup_runs(cfg: dict) -> None:
 
 
 # Fælles ------------------------------------------------------------------- #
-AI_MODES = ("claude-code", "api", "codex", "openai-api")
+AI_MODES = ("claude-code", "api", "codex", "openai-api", "gemini-api")
 DEFAULT_API_MODEL = "claude-opus-5-5"
 DEFAULT_OPENAI_MODEL = "gpt-6.1-sol"
 # Codex med ChatGPT-login: prøv denne model først. Giver abonnementet ikke adgang
 # (fx Go og Free), bruges abonnementets standardmodel i stedet.
 DEFAULT_CODEX_MODEL = "gpt-6.1-sol"
 DEFAULT_OPENAI_EFFORT = "high"
+# Googles mest kapable model. Den findes kun betalt, så indholdet behandles altid efter Googles betalte
+# vilkår (bruges ikke til at forbedre produkter). Gratis modeller kan Google bruge til træning.
+DEFAULT_GEMINI_MODEL = "gemini-4-carbon"
 # Ældre Codex-versioner kan ikke læse OpenAIs nuværende modelliste.
 MIN_CODEX_VERSION = (0, 167, 0)
 
@@ -2125,6 +2129,8 @@ def ai_mode(cfg: dict) -> str:
         return "api"
     if openai_key(cfg):
         return "openai-api"
+    if gemini_key(cfg):
+        return "gemini-api"
     return "claude-code"
 
 
@@ -2138,10 +2144,12 @@ def is_openai(cfg: dict) -> bool:
 
 def ai_name(cfg: dict) -> str:
     """Navnet på AI'en i tekster til brugeren."""
-    return {"codex": "ChatGPT", "openai-api": "OpenAI"}.get(ai_mode(cfg), "Claude")
+    return {"codex": "ChatGPT", "openai-api": "OpenAI", "gemini-api": "Gemini"}.get(ai_mode(cfg), "Claude")
 
 
 def ai_company(cfg: dict) -> str:
+    if ai_mode(cfg) == "gemini-api":
+        return "Google"
     return "OpenAI" if is_openai(cfg) else "Anthropic"
 
 
@@ -2160,10 +2168,14 @@ def openai_key(cfg: dict) -> str:
     return _stored_key(cfg, "openai_api_key", "OPENAI_API_KEY")
 
 
+def gemini_key(cfg: dict) -> str:
+    return _stored_key(cfg, "gemini_api_key", "GEMINI_API_KEY")
+
+
 def protect_config_secrets(cfg: dict) -> bool:
     """Krypterer API-nøgler, der står i klartekst i config.json. Returnerer True, hvis cfg blev ændret."""
     changed = False
-    for field in ("anthropic_api_key", "openai_api_key"):
+    for field in ("anthropic_api_key", "openai_api_key", "gemini_api_key"):
         key = (cfg.get(field) or "").strip()
         if key and not key.startswith(SECRET_PREFIX) and can_protect():
             cfg[field] = protect_text(key)
@@ -2544,6 +2556,105 @@ def run_openai_api(cfg: dict, prompt: str, run_dir: Path) -> str:
         f", ca. {cost:.2f} USD" if cost is not None else "",
     )
     (run_dir / "ai_output.txt").write_text(json.dumps(output, ensure_ascii=False, indent=1), encoding="utf-8")
+    return text
+
+
+# Gemini via API-nøgle (Google AI Studio) ------------------------------------ #
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+# Listepriser i USD pr. million tokens (betalt): input, output. Kun til den anslåede pris i loggen.
+# Se https://ai.google.dev/gemini-api/docs/pricing.
+GEMINI_PRICES = {
+    "gemini-4-carbon": (4.0, 20.0),
+    "gemini-4-neon": (3.0, 15.0),
+    "gemini-4-hydrogen": (1.5, 7.5),
+    "gemini-3.8-flash": (0.75, 3.75),
+}
+GEMINI_MAX_IMAGES = 10
+
+
+def gemini_post(key: str, model: str, body: dict) -> dict:
+    headers = {"x-goog-api-key": key, "content-type": "application/json"}
+    try:
+        return http_post(GEMINI_URL.format(model=model), headers, body, "Gemini API")
+    except RuntimeError as e:
+        msg = str(e)
+        if "API_KEY_INVALID" in msg or "API key not valid" in msg or "PERMISSION_DENIED" in msg:
+            raise AiLoginRequired(f"Gemini API afviste nøglen ({msg[:200]})") from e
+        if "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower() or "billing" in msg.lower():
+            raise RuntimeError("Gemini-nøglen har ikke kvote eller betaling slået til. Slå betaling til for projektet "
+                               f"på aistudio.google.com (Billing), og kør igen. ({msg[:200]})") from e
+        if " 404" in msg or "NOT_FOUND" in msg:
+            raise RuntimeError(f"Din Gemini-nøgle har ikke adgang til modellen {model}. Ret gemini_model i "
+                               f"config.json (fx gemini-4-neon). ({msg[:200]})") from e
+        raise
+
+
+def check_gemini_key(key: str) -> str | None:
+    """Gratis tjek af nøglen. Returnerer en fejltekst eller None."""
+    try:
+        r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", headers={"x-goog-api-key": key},
+                      timeout=30)
+    except httpx.TransportError as e:
+        return f"kunne ikke nå generativelanguage.googleapis.com: {e}"
+    if r.status_code in (400, 401, 403):
+        return "nøglen blev afvist"
+    if r.status_code >= 400:
+        return f"fejl {r.status_code}: {r.text[:200]}"
+    return None
+
+
+def gemini_cost(model: str, usage: dict) -> float | None:
+    price = GEMINI_PRICES.get(model)
+    if not price:
+        return None
+    inp, out = price
+    return (usage.get("input_tokens", 0) * inp + usage.get("output_tokens", 0) * out) / 1_000_000
+
+
+def run_gemini_api(cfg: dict, prompt: str, run_dir: Path, images: list[str] | None = None) -> str:
+    """Samme kontrakt som run_openai_api. Billeder (kun hvis send_images sender dem) vedhæftes beskeden."""
+    key = gemini_key(cfg)
+    if not key:
+        raise RuntimeError("Mangler gemini_api_key i config.json")
+    model = cfg.get("gemini_model") or DEFAULT_GEMINI_MODEL
+    parts: list[dict] = [{"text": prompt}]
+    sent = 0
+    for rel in (images or [])[:GEMINI_MAX_IMAGES]:
+        data = image_data(run_dir, rel)
+        if isinstance(data, str):
+            continue
+        raw, media_type = data
+        parts.append({"text": f"image_file: {rel}"})
+        parts.append({"inline_data": {"mime_type": media_type, "data": base64.b64encode(raw).decode()}})
+        sent += 1
+    body = {
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {"maxOutputTokens": int(cfg.get("api_max_tokens", 32000))},
+    }
+    resp = gemini_post(key, model, body)
+    u = resp.get("usageMetadata") or {}
+    usage = {"input_tokens": u.get("promptTokenCount") or 0,
+             "output_tokens": (u.get("candidatesTokenCount") or 0) + (u.get("thoughtsTokenCount") or 0),
+             "thinking_tokens": u.get("thoughtsTokenCount") or 0}
+    cands = resp.get("candidates") or []
+    if not cands:
+        reason = (resp.get("promptFeedback") or {}).get("blockReason") or "ukendt grund"
+        raise RuntimeError(f"Gemini afviste at svare ({reason}).")
+    cand = cands[0]
+    finish = cand.get("finishReason") or "STOP"
+    text = "".join(part.get("text", "") for part in (cand.get("content") or {}).get("parts") or []
+                   if not part.get("thought"))
+    if finish == "MAX_TOKENS":
+        raise RuntimeError("Svaret fra Gemini blev for langt (MAX_TOKENS). Hæv api_max_tokens i config.json.")
+    if finish not in ("STOP", "FINISH_REASON_UNSPECIFIED") and not text.strip():
+        raise RuntimeError(f"Gemini stoppede svaret før tid ({finish}).")
+    if not text.strip():
+        raise RuntimeError("Gemini gav intet endeligt svar, så opslag og beskeder blev ikke gennemgået.")
+    cost = gemini_cost(model, usage)
+    save_json(run_dir / "ai_usage.json", {"mode": "gemini-api", "model": model, "images": sent,
+                                           "usage": usage, "estimated_usd": cost})
+    log.info("Gemini API (%s): %d billeder, %d tokens ind, %d ud%s", model, sent, usage["input_tokens"],
+             usage["output_tokens"], f", ca. {cost:.2f} USD" if cost is not None else "")
     return text
 
 
@@ -3320,6 +3431,8 @@ IMAGE_TEXT_HINT = 'Tekst i billeder er læst på computeren og står i "image_te
 IMAGE_HINTS = {
     "api": "Billeder kan ses med værktøjet laes_billede (feltet image_file). Brug det kun efter reglerne for vedhæftninger.",
     "openai-api": "Billeder kan ses med værktøjet laes_billede (feltet image_file). Brug det kun efter reglerne for vedhæftninger.",
+    "gemini-api": "Billederne er vedhæftet denne besked; før hvert billede står dets image_file. Brug dem kun efter "
+                  "reglerne for vedhæftninger.",
     "claude-code": "Billeder ligger som filer i denne mappe (feltet image_file). Læs dem kun efter reglerne for vedhæftninger.",
     "codex": "Billederne er vedhæftet denne besked (se listen sidst). Brug dem kun efter reglerne for vedhæftninger. "
              "Du har ikke brug for at køre kommandoer.",
@@ -3345,6 +3458,7 @@ def parse_ai_json(text: str):
 AI_RUNNERS = {
     "api": lambda cfg, prompt, run_dir, payload: run_claude_api(cfg, prompt, run_dir),
     "openai-api": lambda cfg, prompt, run_dir, payload: run_openai_api(cfg, prompt, run_dir),
+    "gemini-api": lambda cfg, prompt, run_dir, payload: run_gemini_api(cfg, prompt, run_dir, payload_images(payload)),
     "codex": lambda cfg, prompt, run_dir, payload: run_codex(cfg, prompt, run_dir, payload_images(payload)),
     "claude-code": lambda cfg, prompt, run_dir, payload: run_claude_code(cfg, prompt, run_dir),
 }
@@ -3695,6 +3809,23 @@ def install_cli(name: str, script_url: str, found) -> bool:
 API_HINT = f"  Vil du hellere bruge en API-nøgle, så kør 'Aula-agent opsætning' fra {MENU} igen og vælg api."
 
 
+KEY_PROVIDER_Q = "  Nøgle fra hvem? claude = Anthropic, chatgpt = OpenAI, gemini = Google"
+
+
+def key_provider_default(cfg: dict) -> str:
+    return {"gemini-api": "gemini", "openai-api": "chatgpt", "codex": "chatgpt"}.get(ai_mode(cfg), "claude")
+
+
+def setup_gemini(cfg: dict) -> None:
+    """API-nøgle fra Google AI Studio. Der findes ingen Gemini-vej med abonnement, som må bruges sådan her."""
+    set_mode(cfg, "gemini-api")
+    print("  Opret en nøgle på https://aistudio.google.com/apikey, og slå betaling til for projektet (Billing).")
+    print(f"  Agenten bruger {cfg.get('gemini_model') or DEFAULT_GEMINI_MODEL}, som kun findes betalt. Så bruger Google ikke")
+    print("  indholdet til at forbedre sine produkter. Gratis Gemini-modeller kan Google bruge til træning og lade")
+    print("  mennesker læse, så vælg ikke en gratis model i gemini_model. Sæt gerne et budget i Google Cloud.")
+    ask_key(cfg, "gemini_api_key", gemini_key(cfg), check_gemini_key)
+
+
 def setup_ai(cfg: dict, force_api: bool = False, provider: str | None = None) -> None:
     """Spørger altid, hvilken AI der skal læse Aula (Enter = nuværende eller installerede).
     provider er sat, når opsaet.ps1 allerede har spurgt."""
@@ -3704,12 +3835,11 @@ def setup_ai(cfg: dict, force_api: bool = False, provider: str | None = None) ->
     if provider is None and force_api:
         # opsaet.ps1 har allerede fået svaret "API-nøgle"
         heading("2. API-nøgle")
-        provider = ask_choice("  Nøgle fra hvem? claude = Anthropic, chatgpt = OpenAI", ["claude", "chatgpt"],
-                              "chatgpt" if is_openai(cfg) else "claude")
+        provider = ask_choice(KEY_PROVIDER_Q, ["claude", "chatgpt", "gemini"], key_provider_default(cfg))
     elif provider is None:
         heading("2. AI (Claude eller ChatGPT)")
         configured = bool(cfg.get("ai_mode") or cfg.get("claude_mode"))
-        if configured and ai_mode(cfg) in ("api", "openai-api"):
+        if configured and ai_mode(cfg) in ("api", "openai-api", "gemini-api"):
             default = "api"
         elif configured:
             default = "chatgpt" if is_openai(cfg) else "claude"
@@ -3719,19 +3849,20 @@ def setup_ai(cfg: dict, force_api: bool = False, provider: str | None = None) ->
         print("  claude  = Claude-abonnement (Pro eller Max) via Claude Code")
         print("  chatgpt = ChatGPT-abonnement via Codex. Indholdet bruges til træning, medmindre du slår")
         print("            det fra i ChatGPT (Indstillinger > Datastyring).")
-        print("  api     = API-nøgle fra Anthropic eller OpenAI. Du betaler pr. kørsel; ingen træning.")
+        print("  api     = API-nøgle fra Anthropic, OpenAI eller Google (Gemini). Du betaler pr. kørsel; ingen træning.")
         choice = ask_choice("  Hvilken AI skal læse Aula?", ["claude", "chatgpt", "api"], default)
         if choice == "api":
             force_api = True
             keep_api = True
-            provider = ask_choice("  Nøgle fra hvem? claude = Anthropic, chatgpt = OpenAI", ["claude", "chatgpt"],
-                                  "chatgpt" if is_openai(cfg) else "claude")
+            provider = ask_choice(KEY_PROVIDER_Q, ["claude", "chatgpt", "gemini"], key_provider_default(cfg))
         else:
             provider = choice
     else:
         # opsaet.ps1 har allerede spurgt
         heading("2. Test af ChatGPT" if provider == "chatgpt" else "2. Claude")
-    if provider == "chatgpt":
+    if provider == "gemini":
+        setup_gemini(cfg)
+    elif provider == "chatgpt":
         setup_openai(cfg, force_api, has_codex, keep_api)
     else:
         setup_claude(cfg, force_api, has_claude, keep_api)
@@ -4150,6 +4281,11 @@ def ai_login_how(cfg: dict) -> str:
         return (
             "Claude API afviste nøglen. Lav evt. en ny nøgle på console.anthropic.com, "
             f"og ret anthropic_api_key i config.json (eller kør: {RUN} opsaet). Kør derefter: {RUN} weekly"
+        )
+    if mode == "gemini-api":
+        return (
+            "Gemini API afviste nøglen. Lav evt. en ny nøgle på aistudio.google.com/apikey, "
+            f"og ret gemini_api_key i config.json (eller kør: {RUN} opsaet). Kør derefter: {RUN} weekly"
         )
     if mode == "openai-api":
         return (

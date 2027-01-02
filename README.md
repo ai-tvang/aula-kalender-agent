@@ -37,11 +37,12 @@ Detaljer: [Privatliv og sikkerhed](docs/privatliv.md).
   - **iCloud:** et Apple-ID med iCloud Mail. Aftalerne kommer i Kalender på iPhone, iPad og Mac. Se [iCloud-kalender](docs/icloud.md).
   - **Outlook:** en personlig Outlook-konto (@outlook.com, @hotmail.com, @live.dk). Arbejdskonti virker sjældent.
 - MitID-appen og adgang til Aula som forælder.
-- Claude eller ChatGPT på én af fire måder:
+- Claude, ChatGPT eller Gemini på én af fem måder:
   - **Claude Pro eller Max (anbefalet).** Koster ikke ekstra.
   - **ChatGPT Plus eller Pro.** Koster ikke ekstra. Go og Free giver store mangler i ugemailen.
   - **Claude API-nøgle.** Omkring 6-10 kr. om måneden.
   - **OpenAI API-nøgle.** Betales pr. kørsel.
+  - **Gemini API-nøgle** fra Google AI Studio med betaling slået til. Betales pr. kørsel. Ny og endnu ikke prøvet på rigtige kørsler.
 - En computer, der er tændt søndag. Sover den kl. 7, kører agenten, første gang du logger på eller låser op.
 
 Priser og kvalitet: [Pris og valg af AI](docs/pris.md).

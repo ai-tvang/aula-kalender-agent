@@ -46,11 +46,13 @@ Du kan også rette filen selv. Felterne:
 | `children[].clubs` | Fritidsklub, SFO eller lignende. Tilbud derfra kommer i ugemailen. |
 | `family_notes` | Frie noter til AI'en, fx "Emma går til svømning om tirsdagen". |
 | `feeds` | Kalender-links, der flettes ind (se nedenfor). Kan være tom. |
-| `ai_mode` | Hvilken AI der læser Aula: `claude-code`, `api` (Claude API-nøgle), `codex` (ChatGPT-abonnement) eller `openai-api` (OpenAI API-nøgle). Ældre installationer har feltet `claude_mode`, som stadig virker. |
+| `ai_mode` | Hvilken AI der læser Aula: `claude-code`, `api` (Claude API-nøgle), `codex` (ChatGPT-abonnement), `openai-api` (OpenAI API-nøgle) eller `gemini-api` (Gemini API-nøgle). Ældre installationer har feltet `claude_mode`, som stadig virker. |
 | `anthropic_api_key` | Din Claude API-nøgle, hvis `ai_mode` er `api`. Krypteres automatisk. |
 | `claude_model` | Claude-model, både ved API-nøgle og Claude Code. Standard `claude-opus-5-5`. `claude-sonnet-5-5` koster det halve, men overser flere ting og holder formatet dårligere. |
 | `openai_api_key` | Din OpenAI API-nøgle, hvis `ai_mode` er `openai-api`. Krypteres automatisk. |
 | `openai_model` | OpenAI-model. Tom = standard: `gpt-6.1-sol` med API-nøgle. Med Codex prøves `gpt-6.1-sol` først; giver abonnementet ikke adgang til den (Go og Free), bruges abonnementets standardmodel. Kan sættes til fx `gpt-6-astra`. |
+| `gemini_api_key` | Din Gemini API-nøgle fra aistudio.google.com, hvis `ai_mode` er `gemini-api`. Krypteres automatisk. Betaling skal være slået til for projektet. |
+| `gemini_model` | Gemini-model. Tom = `gemini-4-carbon`, som kun findes betalt. Vælg ikke en gratis model: Google kan bruge indholdet fra gratis kvote til træning. |
 | `openai_effort` | Hvor grundigt OpenAI-modellen tænker: `low`, `medium`, `high` (standard), `xhigh` eller `max`. |
 | `ugeplan` | `false` slår skema, ugeplaner og huskelisten fra. Standard `true`. |
 | `keep_runs_days` | Hvor mange dage kopier af Aula-indhold gemmes i `runs` (standard 7). |

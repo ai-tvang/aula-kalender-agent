@@ -80,7 +80,7 @@ if [ "$kun_genveje" -eq 0 ]; then
         echo "      Data: sendes til OpenAI. Det bruges til træning, medmindre du slår 'Gør modellen bedre"
         echo "      for alle' fra (Indstillinger > Datastyring)."
         echo "   3. Ingen af dem: du bruger en API-nøgle og betaler pr. kørsel (ca. 2-10 kr. om måneden)."
-        echo "      Data: bruges ikke til træning og slettes efter højst 30 dage."
+        echo "      Data: sendes til Anthropic, OpenAI eller Google (Gemini) og bruges ikke til træning."
         standard=1
         if [ -n "$(find_codex)" ] && [ -z "$(find_claude)" ]; then standard=2; fi
         read -r -p "  Vælg 1, 2 eller 3 [$standard] " svar

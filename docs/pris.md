@@ -27,6 +27,8 @@ Med OpenAI API-nøgle afhænger prisen af modellen. Ud fra OpenAIs listepriser (
 
 Tallene er anslåede, beregnet ud fra listepriser, og ikke målt på rigtige kørsler med API-nøgle. Priser og modelnavne ændrer sig. Agenten skriver en anslået pris for hver kørsel i loggen. Sæt gerne en månedlig grænse på platform.openai.com under Limits.
 
+Med Gemini API-nøgle bruger agenten `gemini-4-carbon` (4 dollar pr. million tokens ind, 20 ud, januar 2027). Med samme tokenforbrug som ovenfor bliver en almindelig uge ca. 0,20-0,40 dollar (1,50-3 kr.). Anslået, ikke målt. Sæt gerne et budget i Google Cloud.
+
 Lange beskedtråde (fx kontaktforældrenes) sendes ikke i deres fulde længde hver uge: AI'en får alle nye beskeder og de 30 seneste ældre som sammenhæng.
 
 Billeder sendes som standard ikke; kun teksten i dem, og den fylder meget lidt. Har du sat `send_images` til `auto` eller `always`, bliver billederne skaleret ned, før de sendes. Med API-nøgle og Claude Code ser AI'en så kun dem, reglerne i `regler.md` siger, den skal se. Med Codex sendes de med fra start (højst 12).

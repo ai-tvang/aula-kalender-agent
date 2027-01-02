@@ -178,7 +178,7 @@ if (-not $mode) {
     Write-Host "      Data: sendes til OpenAI og opbevares efter din ChatGPT-kontos vilkår. Det bruges til"
     Write-Host "      træning, medmindre du slår 'Gør modellen bedre for alle' fra (Indstillinger > Datastyring)."
     Write-Host "   3. Ingen af dem: du bruger en API-nøgle og betaler pr. kørsel (ca. 2-10 kr. om måneden)."
-    Write-Host "      Data: sendes til Anthropic eller OpenAI, bruges ikke til træning og slettes efter højst 30 dage."
+    Write-Host "      Data: sendes til Anthropic, OpenAI eller Google (Gemini) og bruges ikke til træning."
     Write-Host "  Ved mistanke om misbrug eller krav i loven kan udbyderne opbevare data længere. Se README."
     $standard = if ((Find-Codex) -and -not (Find-Claude)) { "2" } else { "1" }
     $svar = Read-Host "  Vælg 1, 2 eller 3 [$standard]"

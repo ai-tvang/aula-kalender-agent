@@ -143,6 +143,17 @@ prompts.clear(); answers = iter(["", "api", "chatgpt"])
 rc = agent.cmd_setup(dict(cfg10))
 cfg11 = json.loads((work / "config.json").read_text(encoding="utf-8"))
 check("Guide: api med OpenAI-nøgle", rc == 0 and cfg11["ai_mode"] == "openai-api" and cfg11["openai_api_key"] == "sk-proj-api")
+agent.check_gemini_key = lambda k: None
+agent.getpass.getpass = lambda prompt="": "AIza-gemini"
+prompts.clear(); answers = iter(["", "api", "gemini"])
+rc = agent.cmd_setup(dict(cfg11))
+cfg11g = json.loads((work / "config.json").read_text(encoding="utf-8"))
+check("Guide: api med Gemini-nøgle", rc == 0 and cfg11g["ai_mode"] == "gemini-api" and cfg11g["gemini_api_key"] == "AIza-gemini"
+      and "gemini = Google" in prompts[2])
+agent.getpass.getpass = lambda prompt="": "sk-proj-api"
+prompts.clear(); answers = iter(["", "api", "chatgpt"])
+rc = agent.cmd_setup(dict(cfg11g))
+cfg11 = json.loads((work / "config.json").read_text(encoding="utf-8"))
 prompts.clear(); answers = iter(["", "", ""])
 rc = agent.cmd_setup(cfg11)
 cfg12 = json.loads((work / "config.json").read_text(encoding="utf-8"))

@@ -55,6 +55,7 @@ Selvom navnene er skiftet ud, kan indholdet stadig knyttes til personer via skol
 
 - **Claude:** Med API-nøgle bruges indholdet ikke til træning og slettes inden for 30 dage. Med Claude Code (abonnement) opbevares det i 30 dage. Har du tilladt træning i Claudes privatlivsindstillinger (claude.ai/settings/data-privacy-controls), bruges det til træning og opbevares op til 5 år.
 - **ChatGPT og OpenAI:** Med OpenAI API-nøgle bruges indholdet ikke til træning, og det opbevares op til 30 dage i OpenAIs logs til misbrugsovervågning. Agenten beder om, at svarene ikke gemmes som lagrede svar i API'et, men det ændrer ikke de 30 dage. Med et ChatGPT-abonnement (Codex) kan OpenAI bruge indholdet til træning, medmindre du slår det fra: chatgpt.com > **Indstillinger > Datastyring > Gør modellen bedre for alle** = fra. Indstillingen gælder hele din ChatGPT-konto. OpenAIs hjælpeside nævner ikke Codex specifikt, så vi går ud fra, at den også gælder Codex. Med ChatGPT-login følger opbevaringen din ChatGPT-kontos vilkår; OpenAI angiver ikke en særskilt periode for Codex. At slå træning fra betyder ikke, at OpenAI ikke opbevarer noget.
+- **Gemini (Google):** Agenten bruger en model, der kun findes betalt (`gemini-4-carbon`), og kræver betaling slået til for projektet. Så gælder Googles vilkår for betalte tjenester, hvor indhold ikke bruges til at forbedre Googles produkter. Med gratis kvote kan Google bruge indholdet til træning og lade mennesker læse det, så vælg ikke en gratis model. Gemini uden API-nøgle (Gemini CLI eller Antigravity med et Google-abonnement) understøttes ikke.
 - **For alle udbydere:** Ved mistanke om misbrug eller krav i loven kan data opbevares længere.
 - **Din MitID-adgangskode gemmes ingen steder** og sendes ikke til AI'en. Nye logins godkendes altid i MitID-appen.
 - AI'ens svar kan kun blive til aftaler i din egen kalender og en mail til dig selv. Står der instruktioner til AI'en i en besked fra en anden, kan de ikke få adgang til dine login eller sende noget til andre:
@@ -75,7 +76,7 @@ Ja, Aula-indholdet sendes til Claude (Anthropic) eller ChatGPT (OpenAI), og begg
 - **Outlook:** account.microsoft.com > Privatliv > Apps og tjenester, fjern "Microsoft Graph Command Line Tools". Slet `graph_token_cache.dat`.
 - **iCloud:** account.apple.com > Log ind og sikkerhed > App-specifikke adgangskoder, fjern "Aula-agent". Slet `kalender_login.dat`.
 - **Aula:** slet `aula_tokens.dat`. Login udløber også af sig selv efter noget tid.
-- **API-nøgle:** slet den på console.anthropic.com under API Keys eller på platform.openai.com under API keys.
+- **API-nøgle:** slet den på console.anthropic.com under API Keys, på platform.openai.com under API keys eller på aistudio.google.com under API keys.
 - **Codex (ChatGPT):** kør `codex logout`.
 - **Planlagt kørsel:** Opgavestyring > "Aula-kalenderagent ugentlig" > Slet.
 

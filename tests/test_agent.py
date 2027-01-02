@@ -708,6 +708,46 @@ except RuntimeError as e:
     msg = str(e)
 check("OpenAI: manglende kredit giver vejledning uden ventetid", "kredit" in msg)
 
+# Gemini API: nøgle i header, betalt standardmodel, billeder vedhæftet, tænkning skjult, pris
+rdg = work / "runs" / "gemini"; (rdg / "attachments").mkdir(parents=True)
+Image.new("RGB", (40, 40), "red").save(rdg / "attachments" / "inv.png")
+bodies.clear()
+GREPLY = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+    {"text": "overvejer...", "thought": True}, {"text": '```json\n{"calendar": []}\n```'}]}}],
+    "usageMetadata": {"promptTokenCount": 2000, "candidatesTokenCount": 100, "thoughtsTokenCount": 50}}
+real.httpx.post = lambda url, headers=None, json=None, timeout=None: (bodies.append((url, headers, json)),
+                                                                      N(status_code=200, json=lambda: GREPLY, headers={}, text=""))[1]
+text = real.run_gemini_api({"gemini_api_key": "AIza-test"}, "prompt", rdg, ["attachments/inv.png", "attachments/mangler.png"])
+u, h, b = bodies[0]
+check("Gemini: generateContent med nøgle i header og betalt standardmodel",
+      u == "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-carbon:generateContent"
+      and h["x-goog-api-key"] == "AIza-test" and "key=" not in u)
+parts = b["contents"][0]["parts"]
+check("Gemini: prompt først, så billedets navn og billedet; manglende fil springes over",
+      parts[0] == {"text": "prompt"} and parts[1] == {"text": "image_file: attachments/inv.png"}
+      and parts[2]["inline_data"]["mime_type"] == "image/jpeg" and len(parts) == 3)
+use = __import__("json").loads((rdg / "ai_usage.json").read_text(encoding="utf-8"))
+check("Gemini: tænkning ikke med i svaret; pris med tænkning", text == '```json\n{"calendar": []}\n```'
+      and use["images"] == 1 and abs(use["estimated_usd"] - (2000 * 4 + 150 * 20) / 1e6) < 1e-9)
+for reply, want in [({"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": [{"text": "{"}]}}]}, "MAX_TOKENS"),
+                    ({"promptFeedback": {"blockReason": "SAFETY"}}, "SAFETY"),
+                    ({"candidates": [{"finishReason": "STOP", "content": {"parts": []}}]}, "intet endeligt svar")]:
+    real.httpx.post = lambda *a, r=reply, **k: N(status_code=200, json=lambda: r, headers={}, text="")
+    try:
+        real.run_gemini_api({"gemini_api_key": "k"}, "p", rdg); msg = ""
+    except RuntimeError as e:
+        msg = str(e)
+    check(f"Gemini: {want} giver tydelig fejl", want in msg)
+real.httpx.post = lambda *a, **k: N(status_code=400, text='{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}', headers={})
+try:
+    real.run_gemini_api({"gemini_api_key": "k"}, "p", rdg); got = None
+except real.AiLoginRequired as e:
+    got = e
+check("Gemini: ugyldig nøgle (400 API_KEY_INVALID) -> login-fejl med vejledning", got is not None
+      and "aistudio.google.com" in real.ai_login_how({"ai_mode": "gemini-api"}))
+check("Gemini: navn og firma", real.ai_name({"ai_mode": "gemini-api"}) == "Gemini" and real.ai_company({"ai_mode": "gemini-api"}) == "Google")
+check("Gemini: valgt ud fra gemt nøgle", real.ai_mode({"gemini_api_key": "k"}) == "gemini-api")
+
 # Aula-login udløbet
 async def aula_expired(c, s, w, x=None): raise real.AulaLoginRequired("x")
 real.aula_fetch = aula_expired
