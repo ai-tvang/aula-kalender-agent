@@ -16,8 +16,8 @@ Tak fordi du vil prøve agenten på Mac. Den er bygget og testet uden en rigtig 
 Åbn Terminal (cmd + mellemrum, skriv Terminal) og kør:
 
 ```
-export AULA_AGENT_BRANCH=mac-version AULA_AGENT_TEST=1 AULA_AGENT_DIR="$HOME/Aula-test"
-curl -fsSL https://raw.githubusercontent.com/ai-tvang/aula-kalender-agent/mac-version/install.sh | bash
+export AULA_AGENT_TEST=1 AULA_AGENT_DIR="$HOME/Aula-test"
+curl -fsSL https://raw.githubusercontent.com/ai-tvang/aula-kalender-agent/main/install.sh | bash
 ```
 
 Vælg din AI. Kalenderen skal blive iCloud af sig selv (har du Outlook installeret, bliver du spurgt). Notér:
