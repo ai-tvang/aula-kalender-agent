@@ -22,15 +22,19 @@
    ```
    irm https://raw.githubusercontent.com/ai-tvang/aula-kalender-agent/main/install.ps1 | iex
    ```
-3. Følg vinduet. Selve opsætningen tog ca. 7 minutter i vores test, inklusive MitID, Outlook-login og første kørsel. Skal Python og Claude Code eller Codex installeres først, kommer det oveni. Hav din telefon med MitID-appen klar, og log gerne ind på claude.ai eller chatgpt.com i browseren først:
+3. Følg vinduet. Selve opsætningen tog ca. 7 minutter i vores test, inklusive MitID, kalender-login og første kørsel. Skal Python og Claude Code eller Codex installeres først, kommer det oveni. Hav din telefon med MitID-appen klar, og log gerne ind på claude.ai eller chatgpt.com i browseren først:
    1. **Python og uv** installeres automatisk.
    2. **AI:** Du vælger Claude, ChatGPT eller API-nøgle. Med Claude installeres **Claude Code**; du logger ind i browseren og skriver `/exit`, når den er klar. Med ChatGPT installeres **Codex**; du logger ind med din ChatGPT-konto i browseren. På nyere Windows 11 bruger Codex Windows' indbyggede sandkasse (MXC) uden videre. På ældre Windows beder Windows én gang om administrator-godkendelse til Codex' sandkasse. Har du allerede Claude Code eller Codex, bruges det, men du bliver stadig spurgt, så du selv vælger.
    3. **MitID-brugernavn**, og godkendelse i MitID-appen. Agenten henter selv dine børn, deres skole, klasse og Aula-grupper, dit navn og om du er kontaktforælder.
-   4. **Outlook-login** med en kode på microsoft.com/link. Ugemailen går til den konto, du logger ind med, og kalenderen "Skole og fritid" oprettes.
+   4. **Kalender:** iCloud eller Outlook vælges ud fra computeren: iCloud, hvis iCloud til Windows er installeret, Outlook, hvis Outlook-programmet er installeret. Finder den begge eller ingen, bliver du spurgt.
+      - **iCloud:** dit Apple-ID og en app-specifik adgangskode fra account.apple.com, og din iCloud-mailadresse til ugemailen. Se [iCloud-kalender](icloud.md).
+      - **Outlook:** login med en kode på microsoft.com/link.
+
+      Ugemailen går til den konto, du logger ind med, og kalenderen "Skole og fritid" oprettes.
 
    Derefter opretter scriptet en ugentlig kørsel søndag kl. 7 og laver første kørsel med det samme (læser 30 dage tilbage). Kan agenten ikke finde et barns klasse, bliver du spurgt om den.
 
-Agenten ligger bagefter i `C:\Users\<dig>\Aula-kalenderagent`, og du finder genvejene ved at søge på **Aula-agent** i Start-menuen: **Aula-agent kør nu**, **Aula-agent log ind på Aula igen**, **Aula-agent log ind på Outlook igen**, **Aula-agent opsætning** og **Aula-agent åbn mappen**. Du skal ikke bruge PowerShell igen.
+Agenten ligger bagefter i `C:\Users\<dig>\Aula-kalenderagent`, og du finder genvejene ved at søge på **Aula-agent** i Start-menuen: **Aula-agent kør nu**, **Aula-agent log ind på Aula igen**, **Aula-agent log ind på iCloud igen** (eller **på Outlook igen**), **Aula-agent opsætning** og **Aula-agent åbn mappen**. Du skal ikke bruge PowerShell igen.
 
 **Opdatering:** kør samme linje igen. Den finder selv din installation, også hvis du har installeret fra ZIP et andet sted. Dine indstillinger, login og den planlagte kørsel bevares, og genvejene i Start-menuen opdateres.
 

@@ -1,6 +1,6 @@
 # Aula-kalenderagent
 
-Læser Aula for dig hver uge og lægger de datoer, du som forælder skal bruge, ind i din Outlook-kalender: forældremøder, kontaktforældrearrangementer, fødselsdage, legeaftaler, svarfrister og skolens begivenheder. Hver aftale bliver mærket med barnets navn og klasse, fx `[Emma 2.a] Forældremøde`.
+Læser Aula for dig hver uge og lægger de datoer, du som forælder skal bruge, ind i din kalender, i iCloud (iPhone, iPad og Mac) eller Outlook: forældremøder, kontaktforældrearrangementer, fødselsdage, legeaftaler, svarfrister og skolens begivenheder. Hver aftale bliver mærket med barnets navn og klasse, fx `[Emma 2.a] Forældremøde`.
 
 Hver søndag får du også en ugemail med **Husk i ugen** øverst: én linje pr. barn pr. dag med lektier, ture, idræt, ting der skal med, og hvornår barnet har fri. Under huskelisten står nye aftaler og ting, du bør kigge på selv: tilbud fra klubben, usikre datoer og dage, hvor flere børn har noget samtidig.
 
@@ -33,7 +33,9 @@ Detaljer: [Privatliv og sikkerhed](docs/privatliv.md).
 ## Det skal du have
 
 - Windows 10 eller 11.
-- En personlig Outlook-konto (@outlook.com, @hotmail.com, @live.dk). Arbejdskonti virker sjældent.
+- En kalender:
+  - **iCloud:** et Apple-ID med iCloud Mail. Aftalerne kommer i Kalender på iPhone, iPad og Mac. Se [iCloud-kalender](docs/icloud.md).
+  - **Outlook:** en personlig Outlook-konto (@outlook.com, @hotmail.com, @live.dk). Arbejdskonti virker sjældent.
 - MitID-appen og adgang til Aula som forælder.
 - Claude eller ChatGPT på én af fire måder:
   - **Claude Pro eller Max (anbefalet).** Koster ikke ekstra.
@@ -53,7 +55,7 @@ Priser og kvalitet: [Pris og valg af AI](docs/pris.md).
    ```
 3. Følg vinduet. Hav MitID-appen klar. Opsætningen tog ca. 7 minutter i vores test, plus tid til at installere Python og Claude Code eller Codex, hvis du ikke har dem.
 
-Undervejs vælger du AI og logger ind med MitID og i Outlook. Agenten finder selv dine børn, klasser og Aula-grupper, opretter kalenderen "Skole og fritid", sætter en ugentlig kørsel op og laver den første kørsel med det samme.
+Undervejs vælger du AI og logger ind med MitID og i kalenderen. Kalenderen (iCloud eller Outlook) vælges ud fra, hvad der er installeret på computeren; finder den begge eller ingen, bliver du spurgt. Agenten finder selv dine børn, klasser og Aula-grupper, opretter kalenderen "Skole og fritid", sætter en ugentlig kørsel op og laver den første kørsel med det samme.
 
 Bagefter finder du alt ved at søge på **Aula-agent** i Start-menuen. Du skal ikke bruge PowerShell igen.
 
@@ -67,7 +69,7 @@ Du skal normalt ikke gøre noget. Genvejene i Start-menuen:
 
 - **Aula-agent kør nu:** kør med det samme.
 - **Aula-agent log ind på Aula igen:** når ugemailen siger, at Aula-login er udløbet.
-- **Aula-agent log ind på Outlook igen:** det samme for Outlook.
+- **Aula-agent log ind på iCloud igen** (eller **på Outlook igen**): det samme for kalenderen.
 - **Aula-agent opsætning:** skift AI, nyt skoleår eller nye klasser.
 - **Aula-agent åbn mappen:** logs og indstillinger.
 
@@ -77,7 +79,7 @@ Hvad agenten gør hver uge, indstillinger, kalender-links (fx sportsklubben), ma
 
 ## Kendte begrænsninger
 
-Kun testet på Windows med Outlook. AI'en kan tolke det samme lidt forskelligt fra uge til uge, og ugeplaner afhænger af skolens system. Hele listen og muligt senere arbejde: [Begrænsninger](docs/begraensninger.md).
+Testet på Windows med Outlook. iCloud er testet mod en CalDAV-testserver og med iClouds svarformat, men endnu ikke på en rigtig iCloud-konto. AI'en kan tolke det samme lidt forskelligt fra uge til uge, og ugeplaner afhænger af skolens system. Hele listen og muligt senere arbejde: [Begrænsninger](docs/begraensninger.md).
 
 ## Feedback og spørgsmål
 
