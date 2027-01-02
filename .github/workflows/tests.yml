@@ -1,0 +1,89 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Pakker
+        run: python tests/ci/install_deps.py . radicale
+      - name: Agent
+        run: python -I tests/test_agent.py .
+      - name: Guide
+        run: python -I tests/test_guide.py .
+      - name: Sikkerhed
+        run: python -I tests/test_security.py .
+      - name: iCloud/CalDAV
+        run: python -I tests/test_caldav.py .
+      - name: Mac (simuleret)
+        if: runner.os != 'Windows'
+        run: python -I tests/test_mac.py .
+
+  mac:
+    name: Rigtig Mac (nøglering, Vision, uv)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Pakker
+        run: python tests/ci/install_deps.py .
+      - name: Røgtest
+        timeout-minutes: 10
+        run: python tests/ci/smoke_mac.py .
+      - name: uv henter Python og pakker som hos brugeren
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run agent.py --help > /dev/null
+          echo "uv run agent.py virker"
+      - name: Skal-scripts
+        run: |
+          bash -n install.sh && bash -n opsaet.sh && bash -n koer.sh
+          brew list shellcheck >/dev/null 2>&1 || brew install shellcheck
+          shellcheck -s bash install.sh opsaet.sh koer.sh
+
+  windows:
+    name: Rigtig Windows (DPAPI, PowerShell)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Pakker
+        run: python tests/ci/install_deps.py .
+      - name: Røgtest
+        run: python tests/ci/smoke_windows.py .
+      - name: PowerShell-syntaks (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $fejl = 0
+          foreach ($f in Get-ChildItem -Filter *.ps1) {
+            $tokens = $null; $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errs) | Out-Null
+            if ($errs) { $fejl++; Write-Host "FEJL i $($f.Name):"; $errs | ForEach-Object { Write-Host "  $_" } }
+            else { Write-Host "OK   $($f.Name)" }
+          }
+          exit $fejl
