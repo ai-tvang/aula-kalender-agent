@@ -32,7 +32,7 @@ Detaljer: [Privatliv og sikkerhed](docs/privatliv.md).
 
 ## Det skal du have
 
-- Windows 10 eller 11.
+- Windows 10 eller 11, eller en Mac med macOS 13 eller nyere (ny og endnu ikke prøvet på en rigtig Mac, se [Mac](docs/mac.md)).
 - En kalender:
   - **iCloud:** et Apple-ID med iCloud Mail. Aftalerne kommer i Kalender på iPhone, iPad og Mac. Se [iCloud-kalender](docs/icloud.md).
   - **Outlook:** en personlig Outlook-konto (@outlook.com, @hotmail.com, @live.dk). Arbejdskonti virker sjældent.
@@ -62,6 +62,8 @@ Bagefter finder du alt ved at søge på **Aula-agent** i Start-menuen. Du skal i
 **Opdatering:** kør samme linje igen. Indstillinger og login bevares.
 
 Er linjen sikker, installation uden linjen, og hvis noget går galt: [Installation i detaljer](docs/installation.md).
+
+**På Mac:** åbn Terminal og kør `curl -fsSL https://raw.githubusercontent.com/ai-tvang/aula-kalender-agent/main/install.sh | bash`. Se [Mac](docs/mac.md).
 
 ## Daglig brug
 

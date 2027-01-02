@@ -10,6 +10,8 @@
 #   "pypdf",
 #   "beautifulsoup4",
 #   "pillow",
+#   "keyring>=25; sys_platform == 'darwin'",
+#   "pyobjc-framework-Vision>=10; sys_platform == 'darwin'",
 # ]
 # ///
 """
@@ -18,6 +20,8 @@ dem i en Outlook-kalender. Kalender-links (fx Aula-kalenderen eller en
 sportsklub) kan flettes ind i samme kalender.
 
 Uofficielt projekt. Ikke lavet eller godkendt af Aula, KL, STIL eller Netcompany.
+
+Virker på Windows og Mac. På Mac er kommandoen "uv run agent.py ..." (uden --python-preference).
 
 Kommandoer (køres fra mappen med denne fil):
     uv run --python-preference only-system agent.py opsaet
@@ -78,7 +82,24 @@ RULES_FILE = BASE / "regler.md"
 RUNS_DIR = BASE / "runs"
 LOG_DIR = BASE / "logs"
 EXAMPLE_CONFIG = BASE / "config.example.json"
-RUN = "uv run --python-preference only-system agent.py"
+# Platform. Alt, der ikke er Mac, bruger Windows' tekster (testene kører på Linux med dem).
+IS_WINDOWS = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
+OS_NAME = "macOS" if IS_MAC else "Windows"
+OS_POSS = "macOS'" if IS_MAC else "Windows'"  # ejefald: "macOS' tekstgenkendelse"
+# På Windows bruges den signerede Python fra python.org (uv's egen kan blive blokeret af appkontrol).
+# På Mac henter uv selv Python.
+RUN = "uv run agent.py" if IS_MAC else "uv run --python-preference only-system agent.py"
+TERMINAL = "Terminal" if IS_MAC else "PowerShell"
+MENU = "Spotlight" if IS_MAC else "Start-menuen"
+LOG_PATH = "logs/agent.log" if IS_MAC else "logs\\agent.log"
+
+
+def shortcut_how(name: str) -> str:
+    """Hvor genvejen findes, fx "Søg på 'Aula-agent' i Start-menuen, vælg 'Aula-agent kør nu'"."""
+    if IS_MAC:
+        return f"Søg på '{name}' i Spotlight (cmd + mellemrum), og åbn den"
+    return f"Søg på 'Aula-agent' i Start-menuen, vælg '{name}'"
 
 TZ = ZoneInfo("Europe/Copenhagen")
 GRAPH_TZ = "Romance Standard Time"
@@ -218,12 +239,22 @@ def parse_dt(value) -> datetime | None:
 
 
 def desktop_notice(text: str) -> None:
-    """Sidste udvej, hvis der hverken kan sendes mail eller logges ind."""
+    """Sidste udvej, hvis der hverken kan sendes mail eller logges ind.
+
+    På Mac lægges filen i agent-mappen (skrivebordet kræver en særskilt tilladelse, som en baggrundskørsel
+    ikke kan få), og der vises en notifikation."""
     try:
-        target = Path.home() / "Desktop" / "AULA-AGENT - HANDLING KRÆVET.txt"
-        target.write_text(text, encoding="utf-8")
+        folder = BASE if IS_MAC else Path.home() / "Desktop"
+        (folder / "AULA-AGENT - HANDLING KRÆVET.txt").write_text(text, encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
+    if IS_MAC:
+        first = text.split("\n", 1)[0][:200].replace("\\", "").replace('"', "'")
+        try:
+            subprocess.run(["osascript", "-e", f'display notification "{first}" with title "Aula-agent" '
+                            'subtitle "Handling krævet: se filen i agent-mappen"'], capture_output=True, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 class AulaLoginRequired(Exception):
@@ -290,18 +321,80 @@ def _dpapi(data: bytes, protect: bool) -> bytes:
         kernel32.LocalFree(data_out.pbData)
 
 
+# På Mac ligger hemmeligheden i nøgleringen (Keychain). Filen eller feltet i config.json indeholder kun
+# en henvisning: "KEYCHAIN1:<id>:<antal dele>". Lange værdier (fx Outlook-login) deles i flere poster.
+KEYCHAIN_PREFIX = "KEYCHAIN1:"
+KEYCHAIN_SERVICE = "aula-kalender-agent"
+KEYCHAIN_CHUNK = 2000
+
+
+def _keyring():
+    import keyring
+
+    return keyring
+
+
+def _keychain_put(text: str) -> str:
+    import uuid
+
+    kr = _keyring()
+    ident = uuid.uuid4().hex
+    parts = [text[i:i + KEYCHAIN_CHUNK] for i in range(0, len(text), KEYCHAIN_CHUNK)] or [""]
+    for i, part in enumerate(parts):
+        kr.set_password(KEYCHAIN_SERVICE, f"{ident}.{i}", part)
+    return f"{KEYCHAIN_PREFIX}{ident}:{len(parts)}"
+
+
+def _keychain_get(ref: str) -> str:
+    ident, n = ref[len(KEYCHAIN_PREFIX):].rsplit(":", 1)
+    kr = _keyring()
+    parts = []
+    for i in range(int(n)):
+        part = kr.get_password(KEYCHAIN_SERVICE, f"{ident}.{i}")
+        if part is None:
+            raise KeyError(f"{ident}.{i}")
+        parts.append(part)
+    return "".join(parts)
+
+
+def forget_secret(stored: str | None) -> None:
+    """Sletter en gammel værdi fra nøgleringen (Mac). Gør intet på Windows."""
+    if not stored or not stored.startswith(KEYCHAIN_PREFIX):
+        return
+    try:
+        ident, n = stored[len(KEYCHAIN_PREFIX):].rsplit(":", 1)
+        kr = _keyring()
+        for i in range(int(n)):
+            try:
+                kr.delete_password(KEYCHAIN_SERVICE, f"{ident}.{i}")
+            except Exception:  # noqa: BLE001  findes allerede ikke
+                pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def can_protect() -> bool:
-    return sys.platform == "win32"
+    return IS_WINDOWS or IS_MAC
 
 
 def protect_text(text: str) -> str:
-    """Krypterer på Windows. Andre steder (kun til test) gemmes teksten som den er."""
+    """Krypterer på Windows (DPAPI) og gemmer i nøgleringen på Mac. Andre steder (kun til test) gemmes
+    teksten som den er."""
+    if IS_MAC:
+        return _keychain_put(text)
     if not can_protect():
         return text
     return SECRET_PREFIX + base64.b64encode(_dpapi(text.encode("utf-8"), True)).decode("ascii")
 
 
 def unprotect_text(text: str) -> str:
+    if text.startswith(KEYCHAIN_PREFIX):
+        try:
+            return _keychain_get(text)
+        except Exception as e:  # noqa: BLE001
+            raise SecretUnreadable(
+                "Login-filen kan ikke låses op. Den findes ikke i nøgleringen for denne bruger på denne Mac."
+            ) from e
     if not text.startswith(SECRET_PREFIX):
         return text
     try:
@@ -317,9 +410,16 @@ class SecretUnreadable(Exception):
 
 
 def write_secret(path: Path, text: str) -> None:
+    old = None
+    if IS_MAC and path.exists():
+        try:
+            old = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            old = None
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(protect_text(text), encoding="utf-8")
     os.replace(tmp, path)
+    forget_secret(old)  # Mac: den gamle post i nøgleringen er ikke længere i brug
 
 
 def read_secret(path: Path, legacy: Path | None = None) -> str | None:
@@ -1604,12 +1704,73 @@ OCR_MAX_SIDE = 2600
 _ocr_state: dict = {}
 
 
+def ocr_images_mac(paths: list[Path]) -> dict[Path, str] | None:
+    """Læser teksten i billeder lokalt med macOS' indbyggede tekstgenkendelse (Apple Vision).
+
+    Billederne forlader ikke computeren. Returnerer None, hvis Vision ikke kan bruges."""
+    try:
+        import Vision
+        from Foundation import NSURL
+    except Exception as e:  # noqa: BLE001
+        log.warning("Tekstgenkendelse (OCR) af billeder virkede ikke: %s", _short(e))
+        _ocr_state["unavailable"] = True
+        return None
+    out: dict[Path, str] = {}
+    langs: list[str] | None = None
+    for p in paths:
+        src, temp = p, None
+        try:  # Ret orientering og størrelse som på Windows. HEIC kan Pillow ikke åbne; Vision kan selv.
+            from PIL import Image, ImageOps
+
+            with Image.open(p) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                im.thumbnail((OCR_MAX_SIDE, OCR_MAX_SIDE))
+                temp = p.with_name(p.name + ".ocr.png")
+                im.save(temp)
+                src = temp
+        except Exception:  # noqa: BLE001
+            src = p
+        try:
+            req = Vision.VNRecognizeTextRequest.alloc().init()
+            req.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
+            req.setUsesLanguageCorrection_(True)
+            if langs is None:
+                supported = req.supportedRecognitionLanguagesAndReturnError_(None)
+                supported = list(supported[0] if isinstance(supported, tuple) else supported or [])
+                langs = [x for x in ("da-DK", "en-US") if x in supported]
+                if "da-DK" not in langs and not _ocr_state.get("warned"):
+                    _ocr_state["warned"] = True
+                    log.warning("macOS' tekstgenkendelse kan ikke dansk på denne Mac; æ, ø og å kan blive læst forkert.")
+            if langs:
+                req.setRecognitionLanguages_(langs)
+            handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(NSURL.fileURLWithPath_(str(src)), None)
+            res = handler.performRequests_error_([req], None)
+            ok = res[0] if isinstance(res, tuple) else res
+            if not ok:
+                raise RuntimeError(str(res[1]) if isinstance(res, tuple) else "Vision fejlede")
+            lines = []
+            for obs in req.results() or []:
+                cand = obs.topCandidates_(1)
+                if cand and len(cand):
+                    lines.append(str(cand[0].string()))
+            out[p] = "\n".join(lines)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Billedet %s kunne ikke læses: %s", p.name, _short(e))
+            out[p] = ""
+        finally:
+            if temp:
+                temp.unlink(missing_ok=True)
+    return out
+
+
 def ocr_images(paths: list[Path]) -> dict[Path, str] | None:
     """Læser teksten i billeder lokalt med Windows' indbyggede tekstgenkendelse (OCR).
 
     Kaldes gennem Windows PowerShell, så der ikke skal installeres noget. Billederne forlader
-    ikke computeren. Returnerer None, hvis OCR ikke findes (fx ikke Windows).
+    ikke computeren. På Mac bruges Apple Vision (ocr_images_mac). Returnerer None, hvis OCR ikke findes.
     """
+    if IS_MAC and not _ocr_state.get("unavailable"):
+        return ocr_images_mac(paths) if paths else {}
     if sys.platform != "win32" or _ocr_state.get("unavailable"):
         return None
     if not paths:
@@ -1753,12 +1914,15 @@ def ocr_problem() -> str | None:
     if _ocr_state.get("unread"):
         n = _ocr_state["unread"]
         return (
-            f"{n} billede{'r' if n != 1 else ''} i Aula blev ikke læst, fordi Windows' tekstgenkendelse ikke "
-            "virker på denne computer (se logs\\agent.log). Invitationer, der kun findes som billede, kan derfor "
+            f"{n} billede{'r' if n != 1 else ''} i Aula blev ikke læst, fordi {OS_POSS} tekstgenkendelse ikke "
+            f"virker på denne computer (se {LOG_PATH}). Invitationer, der kun findes som billede, kan derfor "
             'mangle, så tjek selv Aula. Vil du hellere sende billederne til AI\'en, så sæt "send_images": "auto" '
             "i config.json."
         )
     if _ocr_state.get("warned"):
+        if IS_MAC:
+            return ("macOS' tekstgenkendelse kan ikke dansk på denne Mac, så æ, ø og å i billeder kan blive læst "
+                    "forkert. En nyere version af macOS kan hjælpe.")
         return (
             "Windows mangler dansk tekstgenkendelse, så æ, ø og å i billeder kan blive læst forkert. Tilføj dansk "
             "under Indstillinger > Tid og sprog > Sprog og område."
@@ -2198,7 +2362,8 @@ def find_claude(cfg: dict) -> str | None:
     exe = shutil.which(name)
     if exe:
         return exe
-    for cand in (Path.home() / ".local" / "bin" / "claude.exe", Path.home() / ".local" / "bin" / "claude"):
+    for cand in (Path.home() / ".local" / "bin" / "claude.exe", Path.home() / ".local" / "bin" / "claude",
+                 Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude")):
         if cand.is_file():
             return str(cand)
     return None
@@ -2402,7 +2567,11 @@ def find_codex(cfg: dict) -> str | None:
             hits = sorted(root.glob(pattern))
             if hits:
                 return str(hits[0])
-    for cand in (Path.home() / ".local" / "bin" / "codex.exe", Path.home() / ".codex" / "bin" / "codex.exe"):
+    cands = [Path.home() / ".local" / "bin" / "codex.exe", Path.home() / ".codex" / "bin" / "codex.exe"]
+    if not IS_WINDOWS:  # Mac: OpenAIs installationsprogram, Homebrew eller npm
+        cands += [Path.home() / ".local" / "bin" / "codex", Path.home() / ".codex" / "bin" / "codex",
+                  Path("/opt/homebrew/bin/codex"), Path("/usr/local/bin/codex")]
+    for cand in cands:
         if cand.is_file():
             return str(cand)
     return None
@@ -2564,7 +2733,7 @@ def run_codex(cfg: dict, prompt: str, run_dir: Path, images: list[str] | None = 
     exe = find_codex(cfg)
     if not exe:
         raise RuntimeError(
-            "Kan ikke finde Codex CLI ('codex'). Kør 'Aula-agent opsætning' fra Start-menuen, eller installer den med: "
+            f"Kan ikke finde Codex CLI ('codex'). Kør 'Aula-agent opsætning' fra {MENU}, eller installer den med: "
             "npm install -g @openai/codex"
         )
     version = codex_version(exe)
@@ -2572,7 +2741,7 @@ def run_codex(cfg: dict, prompt: str, run_dir: Path, images: list[str] | None = 
         found = ".".join(map(str, version)) if version else "ukendt version"
         raise RuntimeError(
             f"Codex CLI er for gammel eller kan ikke læses ({found}, kræver mindst "
-            f"{'.'.join(map(str, MIN_CODEX_VERSION))}). Kør 'Aula-agent opsætning' fra Start-menuen, "
+            f"{'.'.join(map(str, MIN_CODEX_VERSION))}). Kør 'Aula-agent opsætning' fra {MENU}, "
             "eller opdater med: npm install -g @openai/codex@latest"
         )
     work = Path(tempfile.mkdtemp(prefix="aula-codex-"))
@@ -2598,10 +2767,12 @@ def run_codex(cfg: dict, prompt: str, run_dir: Path, images: list[str] | None = 
             if CODEX_AUTH_PATTERN.search(out):
                 raise AiLoginRequired(out.strip()[-300:])
             if CODEX_SANDBOX_PATTERN.search(out):
+                how = (f"Kør 'Aula-agent opsætning' fra {MENU}, og sig ja til at sætte sandkassen op (Windows beder "
+                       "om administrator-godkendelse)." if not IS_MAC else
+                       "Opdater Codex (kør 'Aula-agent opsætning'), eller vælg Claude eller en API-nøgle.")
                 raise CodexSandboxError(
                     "Codex kunne ikke starte sin sikre sandkasse, så kørslen blev stoppet for at beskytte dine "
-                    "filer. Kør 'Aula-agent opsætning' fra Start-menuen, og sig ja til at sætte sandkassen op (Windows beder "
-                    "om administrator-godkendelse). Detaljer: " + out.strip()[-300:]
+                    f"filer. {how} Detaljer: " + out.strip()[-300:]
                 )
             raise RuntimeError(f"Codex fejlede ({res.returncode}): {out.strip()[-800:]}")
         text = out_file.read_text(encoding="utf-8")
@@ -3438,13 +3609,13 @@ def ask_key(cfg: dict, field: str, current: str, check) -> None:
             print("  Ingen nøgle indsat.")
             continue
         err = check(key)
-        if err is None:
+        if err is None or not ask_yes(f"  Nøglen virker ikke: {err}\n  Prøv igen?", True):
+            old = cfg.get(field)
             cfg[field] = protect_text(key)
-            print("  OK: nøglen virker.")
-            return
-        print(f"  Nøglen virker ikke: {err}")
-        if not ask_yes("  Prøv igen?", True):
-            cfg[field] = protect_text(key)
+            if old != cfg[field]:
+                forget_secret(old)
+            if err is None:
+                print("  OK: nøglen virker.")
             return
 
 
@@ -3469,13 +3640,30 @@ def refresh_path() -> None:
     except ImportError:
         pass
     extra = [str(Path.home() / ".local" / "bin")]
+    if IS_MAC:
+        extra += [str(Path.home() / ".codex" / "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
     if os.environ.get("APPDATA"):
         extra.append(str(Path(os.environ["APPDATA"]) / "npm"))
     os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", "")] + parts + extra)
 
 
+INSTALL_URLS = {  # udbydernes officielle installationsscripts
+    ("Claude Code", True): "https://claude.ai/install.ps1",
+    ("Claude Code", False): "https://claude.ai/install.sh",
+    ("Codex", True): "https://chatgpt.com/codex/install.ps1",
+    ("Codex", False): "https://chatgpt.com/codex/install.sh",
+}
+
+
+def run_install_script(url: str) -> None:
+    if url.endswith(".ps1"):
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", f"irm {url} | iex"])
+    else:
+        subprocess.run(["bash", "-c", f"curl -fsSL {url} | bash"], env={**os.environ, "CODEX_NON_INTERACTIVE": "1"})
+
+
 def install_cli(name: str, script_url: str, found) -> bool:
-    """Installerer Claude Code eller Codex med udbyderens officielle installationsscript (kun Windows).
+    """Installerer Claude Code eller Codex med udbyderens officielle installationsscript (Windows og Mac).
     Prøver igen efter en pause (antivirus kan låse den nye fil), og Codex også med npm."""
     for attempt in range(2):
         if attempt:
@@ -3485,7 +3673,7 @@ def install_cli(name: str, script_url: str, found) -> bool:
         for d in staging.glob(".staging.*") if staging.is_dir() else []:
             shutil.rmtree(d, ignore_errors=True)
         print(f"  Installerer {name} ...")
-        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", f"irm {script_url} | iex"])
+        run_install_script(script_url)
         refresh_path()
         if found():
             return True
@@ -3496,12 +3684,15 @@ def install_cli(name: str, script_url: str, found) -> bool:
         refresh_path()
     if found():
         return True
-    print(f"  {name} kunne ikke installeres. Tjek i Windows-sikkerhed > Beskyttelseshistorik, om programmet er")
-    print("  blokeret, og kør Opsætning igen.")
+    if IS_MAC:
+        print(f"  {name} kunne ikke installeres. Tjek internetforbindelsen, og kør Opsætning igen.")
+    else:
+        print(f"  {name} kunne ikke installeres. Tjek i Windows-sikkerhed > Beskyttelseshistorik, om programmet er")
+        print("  blokeret, og kør Opsætning igen.")
     return False
 
 
-API_HINT = "  Vil du hellere bruge en API-nøgle, så kør 'Aula-agent opsætning' fra Start-menuen igen og vælg api."
+API_HINT = f"  Vil du hellere bruge en API-nøgle, så kør 'Aula-agent opsætning' fra {MENU} igen og vælg api."
 
 
 def setup_ai(cfg: dict, force_api: bool = False, provider: str | None = None) -> None:
@@ -3555,9 +3746,9 @@ def setup_claude(cfg: dict, force_api: bool = False, has_code: bool | None = Non
         print("  OK: bruger Claude Code på denne computer (dit Claude-abonnement).")
         print(API_HINT)
         return
-    if not force_api and not has_code and not keep_api and sys.platform == "win32" and ask_yes(
+    if not force_api and not has_code and not keep_api and (IS_WINDOWS or IS_MAC) and ask_yes(
             "  Claude Code er ikke installeret. Har du et Claude-abonnement (Pro eller Max), og skal den installeres nu?", True):
-        install_cli("Claude Code", "https://claude.ai/install.ps1", lambda: find_claude(cfg))
+        install_cli("Claude Code", INSTALL_URLS[("Claude Code", not IS_MAC)], lambda: find_claude(cfg))
         exe = find_claude(cfg)
         if exe:
             print("  Log ind i Claude Code: svar på spørgsmålene (Enter er fint), log ind i browseren,")
@@ -3630,9 +3821,8 @@ def setup_openai(cfg: dict, force_api: bool = False, has_codex: bool | None = No
                 if npm:
                     subprocess.run([npm, "install", "-g", "@openai/codex@latest"])
                 else:
-                    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                                    "irm https://chatgpt.com/codex/install.ps1 | iex"])
-            elif err and exe and "sandkasse" in err and ask_yes(
+                    run_install_script(INSTALL_URLS[("Codex", not IS_MAC)])
+            elif err and exe and "sandkasse" in err and not IS_MAC and ask_yes(
                     "  Codex' sikre sandkasse mangler. Sæt den op nu? Windows beder om administrator-godkendelse", True):
                 subprocess.run([exe, "sandbox", "setup", "--elevated", "--current-user"])
             else:
@@ -3645,9 +3835,9 @@ def setup_openai(cfg: dict, force_api: bool = False, has_codex: bool | None = No
         if not ask_yes("  Vil du bruge en OpenAI API-nøgle i stedet?", False):
             print("  Agenten bruger Codex. Ret fejlen ovenfor, og kør Opsætning igen.")
             return
-    elif not force_api and not has_codex and not keep_api and sys.platform == "win32" and ask_yes(
+    elif not force_api and not has_codex and not keep_api and (IS_WINDOWS or IS_MAC) and ask_yes(
             "  Codex er ikke installeret. Har du et ChatGPT-abonnement, og skal Codex installeres nu?", True):
-        if install_cli("Codex", "https://chatgpt.com/codex/install.ps1", lambda: find_codex(cfg)):
+        if install_cli("Codex", INSTALL_URLS[("Codex", not IS_MAC)], lambda: find_codex(cfg)):
             return setup_openai(cfg, False, True, False)
         if not ask_yes("  Vil du bruge en OpenAI API-nøgle i stedet?", False):
             set_mode(cfg, "codex")
@@ -3690,15 +3880,19 @@ def setup_children(found: dict, existing: dict | None) -> list[dict]:
 
 
 def check_protection() -> str | None:
-    """Prøver Windows-krypteringen af. Returnerer en fejltekst eller None."""
+    """Prøver Windows-krypteringen (eller nøgleringen på Mac) af. Returnerer en fejltekst eller None."""
     if not can_protect():
         return None
+    stored = None
     try:
-        sample = "aula-kalender-agent test æøå"
-        if unprotect_text(protect_text(sample)) != sample:
+        sample = "aula-kalender-agent test æøå" + "x" * (KEYCHAIN_CHUNK + 10)  # også en værdi i flere dele
+        stored = protect_text(sample)
+        if unprotect_text(stored) != sample:
             return "krypteret tekst kom forkert tilbage"
     except Exception as e:  # noqa: BLE001
         return str(e) or e.__class__.__name__
+    finally:
+        forget_secret(stored)
     return None
 
 
@@ -3806,14 +4000,19 @@ def cmd_setup(existing: dict | None, force_api: bool = False, provider: str | No
     chosen = calendar or (str((existing or {}).get("calendar_provider") or "outlook").lower() if existing else None)
     cal = CALENDAR_LABELS.get(chosen or "", "kalenderen")  # ny installation uden valg: "kalenderen"
     heading("Dine data")
-    print(f"  Dit login til Aula og {cal} gemmes krypteret her på computeren. Det kan kun bruges")
-    print("  af din Windows-bruger og sendes ikke til nogen. Din MitID-adgangskode gemmes slet ikke.")
+    if IS_MAC:
+        print(f"  Dit login til Aula og {cal} gemmes i nøgleringen (Keychain) på denne Mac. Det kan kun")
+        print("  bruges af din bruger og sendes ikke til nogen. Din MitID-adgangskode gemmes slet ikke.")
+    else:
+        print(f"  Dit login til Aula og {cal} gemmes krypteret her på computeren. Det kan kun bruges")
+        print("  af din Windows-bruger og sendes ikke til nogen. Din MitID-adgangskode gemmes slet ikke.")
     print("  For at finde datoerne sender agenten ugens opslag og beskeder fra Aula til den AI, du")
     print("  vælger (Claude fra Anthropic eller ChatGPT fra OpenAI), som læser dem. Ellers deles intet")
     print(f"  med andre end din egen {cal if chosen else 'kalender'}.")
     err = check_protection()
     if err:
-        print(f"STOP: Windows-krypteringen af login-filer virker ikke på denne computer ({err}).")
+        what = "Nøgleringen (Keychain)" if IS_MAC else "Windows-krypteringen af login-filer"
+        print(f"STOP: {what} virker ikke på denne computer ({err}).")
         return 1
     cfg = json.loads(json.dumps(existing)) if existing else load_json(EXAMPLE_CONFIG, {})
     if not existing:
@@ -3902,7 +4101,7 @@ def connect_calendar(cfg: dict, state: dict):
         notify_login(
             None, cfg, state,
             f"{calendar_label(cfg)}-login er udløbet",
-            f"Åbn PowerShell i agent-mappen og kør: {RUN} {calendar_login_command(cfg)}",
+            f"Åbn {TERMINAL} i agent-mappen og kør: {RUN} {calendar_login_command(cfg)}",
         )
         return None
 
@@ -3931,17 +4130,17 @@ def cmd_daily(cfg: dict, state: dict, dry: bool) -> int:
         asyncio.run(aula_keep_alive(cfg))
     except AulaLoginRequired:
         notify_login(graph, cfg, state, "Aula kræver nyt MitID-login",
-                     "Søg på 'Aula-agent' i Start-menuen, vælg 'Aula-agent log ind på Aula igen', og godkend i MitID-appen. "
-                     f"Har du ikke genvejen: åbn PowerShell i agent-mappen og kør {RUN} login-aula")
+                     f"{shortcut_how('Aula-agent log ind på Aula igen')}, og godkend i MitID-appen. "
+                     f"Har du ikke genvejen: åbn {TERMINAL} i agent-mappen og kør {RUN} login-aula")
     if not dry:
         state["last_daily"] = now_local().isoformat()
     return 0
 
 
 AULA_LOGIN_HOW = (
-    "Søg på 'Aula-agent' i Start-menuen, vælg 'Aula-agent log ind på Aula igen', og godkend i MitID-appen. "
+    f"{shortcut_how('Aula-agent log ind på Aula igen')}, og godkend i MitID-appen. "
     "Genvejen kører også agenten bagefter. "
-    f"Har du ikke genvejen: åbn PowerShell i agent-mappen og kør {RUN} login-aula og derefter {RUN} weekly"
+    f"Har du ikke genvejen: åbn {TERMINAL} i agent-mappen og kør {RUN} login-aula og derefter {RUN} weekly"
 )
 
 
@@ -3959,11 +4158,11 @@ def ai_login_how(cfg: dict) -> str:
         )
     if mode == "codex":
         return (
-            "Åbn PowerShell, kør: codex login, og log ind med din ChatGPT-konto i browseren. "
+            f"Åbn {TERMINAL}, kør: codex login, og log ind med din ChatGPT-konto i browseren. "
             f"Kør derefter i agent-mappen: {RUN} weekly"
         )
     return (
-        "Åbn PowerShell, kør: claude, skriv /login og følg anvisningen, og afslut med /exit. "
+        f"Åbn {TERMINAL}, kør: claude, skriv /login og følg anvisningen, og afslut med /exit. "
         f"Kør derefter i agent-mappen: {RUN} weekly"
     )
 
@@ -4083,7 +4282,7 @@ def cmd_weekly(cfg: dict, state: dict, dry: bool, days: int | None) -> int:
             log.exception("Gennemgang af opslag og beskeder fejlede")
             errors.append(
                 f"Gennemgangen af opslag og beskeder fejlede: {_short(e)}. "
-                f"Se logs\\agent.log, og kør evt. i hånden: {RUN} weekly"
+                f"Se {LOG_PATH}, og kør evt. i hånden: {RUN} weekly"
             )
             blocking = True
             result = None
@@ -4180,6 +4379,113 @@ def cmd_ugeplan(cfg: dict) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- #
+# Mac: ugentlig kørsel (launchd) og genveje
+# --------------------------------------------------------------------------- #
+LAUNCHD_LABEL = "dk.aula-kalender-agent.ugentlig"
+WEEKDAY_NUM = {"Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6}
+
+
+def launchd_file() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
+
+
+def mac_path() -> str:
+    """Stien til programmer i baggrundskørsler. launchd giver kun /usr/bin:/bin, så uv, claude og codex
+    (fx i ~/.local/bin eller Homebrew) ville ellers ikke kunne findes."""
+    home = Path.home()
+    return ":".join([str(home / ".local" / "bin"), str(home / ".codex" / "bin"), "/opt/homebrew/bin",
+                     "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+
+
+def launchd_plist(uv: str, day: str, tm: str) -> dict:
+    """Kører hver uge på dagen og tidspunktet. Sover Mac'en, kører launchd den, når den vågner. RunAtLoad
+    kører ved login (fx efter genstart); --indhent sørger for, at der kun køres, hvis ugens kørsel mangler."""
+    hour, minute = (int(x) for x in tm.split(":"))
+    return {
+        "Label": LAUNCHD_LABEL,
+        "ProgramArguments": [uv, "run", "agent.py", "weekly", "--indhent", day, f"{hour:02d}:{minute:02d}"],
+        "WorkingDirectory": str(BASE),
+        "StartCalendarInterval": {"Weekday": WEEKDAY_NUM[day], "Hour": hour, "Minute": minute},
+        "RunAtLoad": True,
+        "EnvironmentVariables": {"PATH": mac_path(), "LANG": "da_DK.UTF-8"},
+        "StandardOutPath": str(LOG_DIR / "baggrund.log"),
+        "StandardErrorPath": str(LOG_DIR / "baggrund.log"),
+        "ProcessType": "Background",
+    }
+
+
+def existing_schedule() -> tuple[str, str] | None:
+    """Dag og tid fra den ugentlige kørsel, hvis den findes og peger på denne mappe."""
+    import plistlib
+
+    try:
+        data = plistlib.loads(launchd_file().read_bytes())
+        if data.get("WorkingDirectory") != str(BASE):
+            return None
+        args = data.get("ProgramArguments", [])
+        i = args.index("--indhent")
+        return args[i + 1], args[i + 2]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def mac_shortcuts(cfg: dict) -> Path:
+    """Genveje (.command) i ~/Applications/Aula-agent, så de kan findes med Spotlight."""
+    folder = Path.home() / "Applications" / "Aula-agent"
+    folder.mkdir(parents=True, exist_ok=True)
+    q = "'" + str(BASE).replace("'", "'\\''") + "'"
+    provider = calendar_provider(cfg)
+    login_cal = "login-outlook" if provider == "outlook" else "login-kalender"
+    label = calendar_label(cfg)
+    items = {
+        "Aula-agent kør nu": f"cd {q} && bash ./koer.sh weekly",
+        "Aula-agent log ind på Aula igen": f"cd {q} && bash ./koer.sh login-aula weekly",
+        f"Aula-agent log ind på {label} igen": f"cd {q} && bash ./koer.sh {login_cal} weekly",
+        "Aula-agent opsætning": f"cd {q} && bash ./opsaet.sh --pause",
+        "Aula-agent åbn mappen": f"open {q}",
+    }
+    for other in CALENDAR_LABELS.values():  # fjern genvejen for en kalender, der ikke bruges mere
+        if other != label:
+            (folder / f"Aula-agent log ind på {other} igen.command").unlink(missing_ok=True)
+    for name, cmd in items.items():
+        f = folder / f"{name}.command"
+        f.write_text(f"#!/bin/bash\n# Aula-kalenderagent\n{cmd}\n", encoding="utf-8")
+        f.chmod(0o755)
+    return folder
+
+
+def cmd_schedule(cfg: dict, day: str | None, tm: str | None) -> int:
+    """Mac: opretter den ugentlige kørsel (launchd) og genvejene. Bruges af opsaet.sh."""
+    import plistlib
+
+    if not IS_MAC:
+        print("Kun på Mac. På Windows sætter opsaet.ps1 den planlagte opgave op.")
+        return 1
+    old = existing_schedule()
+    day = day or (old[0] if old else "Sunday")
+    tm = tm or (old[1] if old else "07:00")
+    if day not in WEEKDAY_NUM:
+        print(f"Ukendt dag: {day}. Brug fx Sunday.")
+        return 1
+    uv = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+    LOG_DIR.mkdir(exist_ok=True)
+    target = launchd_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(plistlib.dumps(launchd_plist(uv, day, tm)))
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"], capture_output=True)
+    res = subprocess.run(["launchctl", "bootstrap", domain, str(target)], capture_output=True, text=True)
+    if res.returncode != 0:
+        print(f"  Den ugentlige kørsel kunne ikke startes: {(res.stderr or res.stdout).strip()[:300]}")
+        return 1
+    folder = mac_shortcuts(cfg)
+    dag_dk = dict(zip(WEEKDAY_NUM, WEEKDAYS[6:] + WEEKDAYS[:6]))[day]
+    print(f"  OK: agenten kører hver {dag_dk} kl. {tm}. Sover Mac'en, kører den, når den vågner.")
+    print(f"  OK: genvejene ligger i {folder}. Søg på 'Aula-agent' i Spotlight (cmd + mellemrum).")
+    return 0
+
+
 def cmd_manual(cfg: dict, state: dict, dry: bool) -> int:
     graph = connect_calendar(cfg, state)
     if graph is None:
@@ -4191,7 +4497,7 @@ def cmd_manual(cfg: dict, state: dict, dry: bool) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Aula-agent")
     ap.add_argument("command", choices=["opsaet", "login-aula", "login-outlook", "login-kalender", "daily", "weekly",
-                                        "manual", "ugeplan"])
+                                        "manual", "ugeplan", "planlaeg"])
     ap.add_argument("--dry-run", action="store_true", help="Vis hvad der ville ske, uden at skrive noget")
     ap.add_argument("--days", type=int, default=None, help="Antal dage tilbage (kun weekly)")
     ap.add_argument("--indhent", nargs=2, metavar=("DAG", "TID"), default=None,
@@ -4201,6 +4507,8 @@ def main() -> int:
     ap.add_argument("--ai", choices=["claude", "chatgpt"], default=None, help="Vælg AI (kun opsaet)")
     ap.add_argument("--kalender", choices=["outlook", "icloud"], default=None,
                     help="Vælg kalender: outlook eller icloud (kun opsaet)")
+    ap.add_argument("--dag", default=None, help="Kun planlaeg (Mac): ugedag på engelsk, fx Sunday")
+    ap.add_argument("--tid", default=None, help="Kun planlaeg (Mac): klokkeslæt, fx 07:00")
     args = ap.parse_args()
 
     setup_logging()
@@ -4252,12 +4560,14 @@ def main() -> int:
             return cmd_manual(cfg, state, args.dry_run)
         if args.command == "ugeplan":
             return cmd_ugeplan(cfg)
+        if args.command == "planlaeg":
+            return cmd_schedule(cfg, args.dag, args.tid)
         return cmd_weekly(cfg, state, args.dry_run, args.days)
     except Exception as e:  # noqa: BLE001
         log.exception("Kørslen fejlede")
         text = (
             f"Aula-agenten fejlede {now_local():%d-%m-%Y %H:%M} under '{args.command}'.\n\n"
-            f"Fejl: {_short(e)}\n\nSe logs\\agent.log i agent-mappen, og kør evt. i hånden: {RUN} weekly"
+            f"Fejl: {_short(e)}\n\nSe {LOG_PATH} i agent-mappen, og kør evt. i hånden: {RUN} weekly"
         )
         sent = False
         if args.command in ("daily", "weekly", "manual") and not args.dry_run:
@@ -4279,7 +4589,7 @@ def main() -> int:
             desktop_notice(text)
         return 1
     finally:
-        if args.command not in ("login-outlook", "login-kalender", "login-aula"):
+        if args.command not in ("login-outlook", "login-kalender", "login-aula", "planlaeg"):
             save_json(STATE_FILE, state)
 
 
