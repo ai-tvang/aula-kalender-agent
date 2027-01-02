@@ -9,17 +9,14 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONIOENCODING: utf-8
+  PYTHONUTF8: "1"
+
 jobs:
-  tests:
-    name: Tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    env:
-      PYTHONIOENCODING: utf-8
-      PYTHONUTF8: "1"
+  linux:
+    name: Alle tests (Linux)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,9 +33,14 @@ jobs:
       - name: iCloud/CalDAV
         run: python -I tests/test_caldav.py .
       - name: Mac (simuleret)
-        if: runner.os != 'Windows'
         run: python -I tests/test_mac.py .
+      - name: Skal-scripts
+        run: |
+          bash -n install.sh && bash -n opsaet.sh && bash -n koer.sh
+          shellcheck -s bash install.sh opsaet.sh koer.sh
 
+  # Testene ovenfor er skrevet til Linux (de lader som om, platformen er en anden, hvor det er nødvendigt).
+  # På Windows og Mac køres de platformsneutrale tests og røgtest med det rigtige styresystem.
   mac:
     name: Rigtig Mac (nøglering, Vision, uv)
     runs-on: macos-latest
@@ -48,21 +50,22 @@ jobs:
         with:
           python-version: "3.14"
       - name: Pakker
-        run: python tests/ci/install_deps.py .
-      - name: Røgtest
+        run: python tests/ci/install_deps.py . radicale
+      - name: Røgtest (nøglering, Apple Vision på dansk, launchd-fil)
         timeout-minutes: 10
         run: python tests/ci/smoke_mac.py .
+      - name: Guide
+        run: python -I tests/test_guide.py .
+      - name: iCloud/CalDAV
+        run: python -I tests/test_caldav.py .
+      - name: Mac (simuleret, skal-scripts med bash)
+        run: python -I tests/test_mac.py .
       - name: uv henter Python og pakker som hos brugeren
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           export PATH="$HOME/.local/bin:$PATH"
           uv run agent.py --help > /dev/null
           echo "uv run agent.py virker"
-      - name: Skal-scripts
-        run: |
-          bash -n install.sh && bash -n opsaet.sh && bash -n koer.sh
-          brew list shellcheck >/dev/null 2>&1 || brew install shellcheck
-          shellcheck -s bash install.sh opsaet.sh koer.sh
 
   windows:
     name: Rigtig Windows (DPAPI, PowerShell)
@@ -73,9 +76,15 @@ jobs:
         with:
           python-version: "3.14"
       - name: Pakker
-        run: python tests/ci/install_deps.py .
-      - name: Røgtest
+        run: python tests/ci/install_deps.py . radicale
+      - name: Røgtest (DPAPI, opdagelse af iCloud/Outlook)
         run: python tests/ci/smoke_windows.py .
+      - name: Agent
+        run: python -I tests/test_agent.py .
+      - name: Guide
+        run: python -I tests/test_guide.py .
+      - name: iCloud/CalDAV
+        run: python -I tests/test_caldav.py .
       - name: PowerShell-syntaks (Windows PowerShell 5.1)
         shell: powershell
         run: |
